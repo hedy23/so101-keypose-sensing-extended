@@ -4,6 +4,7 @@ from collections import Counter,defaultdict
 from statistics import median
 from decimal import Decimal
 from comparison import paired_text
+from keypose import comparison_text, csv_text, study_rows
 import argparse,csv,json,hashlib,wave,re
 from export_study import ARMS, LEVELS, write_atomic, stats, compact
 from scenes import schedule
@@ -154,7 +155,7 @@ def report(root,stage):
 
 *SO-ARM101 / MuJoCo · GPT-6.3 Astra Ultra · 2026.12.27–28*
 
-**{status} · {done}/250회**　[통합 실험 페이지]({PAGE}) · [250개 영상과 모델 관측]({PAGE}#explore) · [장면별 그래프]({PAGE}#paired-scenes) · [달러 환산]({PAGE}#cost) · [플러그 체결음]({PAGE}?task=plug#explore) · [재현 방법](METHODS.md)
+**{status} · {done}/250회**　[통합 실험 페이지]({PAGE}) · [250개 영상과 모델 관측]({PAGE}#explore) · [장면별 그래프]({PAGE}#paired-scenes) · [달러 환산]({PAGE}#cost) · [이전 실험과 비교]({PAGE}#previous) · [실험의 한계](#실험의-한계) · [플러그 체결음]({PAGE}?task=plug#explore) · [재현 방법](METHODS.md)
 
 로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [이전 연구](https://github.com/hedy23/so101-keypose-sensing)와 별도로 새로 실행했다.
 
@@ -175,8 +176,13 @@ def report(root,stage):
     if films:
         pick=next((e for e in films if e["task"]=="plug" and e["success"]),films[0])
         text+=f"**[실제 명령으로 재현한 영상 {len(films)}편]({PAGE}?case={pick['id']}#explore)**　각 장면에서 연구자 시점과 모델이 받은 관측을 바꿔 볼 수 있다. 영상은 기록된 명령을 다시 실행해 시뮬레이션 시각과 물리 판정을 대조했다.\n\n"
+    cohorts=[]
     if done==250:
+        cohorts=study_rows(d)
+        write(DOCS/"keypose-comparison.csv",csv_text(cohorts))
+        text+="**성공률 해석에 주의가 필요하다.** 50개 장면 중 48개에서 다섯 방식이 모두 성공했다. 최종 성공 248건 중 220건은 중간에 오류가 있었다. [실험의 한계](#실험의-한계)에서 성공 기준과 천장 효과를 설명한다.\n\n"
         text+=dollars(summary)
+        text+=comparison_text(cohorts,PAGE)
         text+=paired_text(d["episodes"],summary,PAGE,DOCS/"comparison.svg")
     text+="""## 어느 과제에서 성공했나?
 
@@ -271,12 +277,39 @@ def report(root,stage):
 | ![플러그와 SO-101](docs/so101-plug-overview.png) | ![컵을 내려다보는 열화상 카메라](docs/so101-window-overview.png) |
 
 외부 RGB 카메라 두 대와 손목 RGB·깊이 카메라, 열화상 카메라, 마이크, 양쪽 촉각 패드를 사용한다. 시험지 과제에만 열화상 카메라를 컵 바로 위로 옮긴다. 전체 장비를 보여주는 영상과 사진은 모델에 입력하지 않았다.
+"""
+    if done==250:
+        text+="""
 
-## 성공률을 해석할 때
+## 실험의 한계
 
-배터리 트레이와 시험지 컵의 좌표를 알려줬고 가열 조건은 10초 동안 유지된다. 밸브의 50° 지점에는 기계적 멈춤이 있다. 모델은 손목 정렬 각도, 체결음의 주파수와 간격을 안내받았다. 플러그가 정렬되면 핀과 소켓 사이에 방향별로 한쪽당 4 mm의 여유가 있다. 잘못된 자세에 대한 대체 각도 안내와 여러 번의 판단 기회도 제공했다.
+**99.2%는 주어진 안내와 호출 한도 안에서 과제를 끝낸 비율이다.** 이 결과만으로 다섯 방식의 조작 능력이 동등하다거나 개별 명령의 정확도가 99.2%라고 결론 내릴 수 없다.
 
-이 조건에서 성공률이 비슷할 때는 같은 장면의 호출 수와 시간, 성공당 토큰을 함께 살펴보는 편이 좋다. 안내를 제거한 대조군이나 실물 시험이 없으므로 어느 요인이 성공률을 얼마나 높였는지 판단할 수 없다.
+### 성공률의 천장 효과
+
+배터리·시험지·캔·밸브에서는 200회 모두 성공했다. 전체 50개 장면 중 48개는 다섯 방식의 최종 판정이 같았다. 남은 두 장면에서도 플러그를 삽입하기 전에 C와 F가 각각 한 번씩 48회 호출 한도에 도달했다. 두 실패를 체결음 구분 오류로 볼 근거는 없다. 방식별 성공률 98%와 100%의 차이는 단 한 건이다.
+
+같은 성공이라도 과정은 달랐다. A와 E는 모두 50회 성공했지만 기록상 20회 호출 안에 끝낸 횟수는 A 50회, E 31회였다. E는 실행당 환산액이 A보다 16.5% 낮았다. 따라서 이 조건에서는 **최종 성공률, 필요한 호출 수, 비용을 함께 비교**해야 한다. 20회 기준은 기존 기록을 사후 집계한 값이며 한도를 20회로 바꿔 시험하지 않았다.
+
+### 오류 수정과 과제 안내
+
+전체 250회 중 오류 기록 없이 성공한 28회(11.2%)는 모두 시험지 과제였다. 220회(88.0%)는 같은 실행 안에서 오류를 겪은 뒤 성공했다. 오류가 기록된 453개 호출 중 446개에서 시뮬레이터가 도달 가능한 대체 각도를 제시했다. 다음 명령에 그 각도를 쓴 경우는 228건이었다. 안내를 끈 대조군이 없어 안내가 몇 건의 성공으로 이어졌는지 추정할 수 없다.
+
+오류 지표는 중간 결과를 확인한 뒤 추가했다. 거부된 명령과 응답 오류를 집계하므로, 실행 가능한 자세로 잘못 짚는 행동은 놓칠 수 있다. **11.2%를 첫 시도 정확도나 안내가 없을 때의 성공률로 해석할 수 없다.**
+
+모델에 트레이와 컵 좌표, 손목 정렬 각도, 체결음의 주파수와 간격을 알려줬다. 시험지의 가열 구간은 10초였고 밸브는 50°에서 물리적으로 멈췄다. 플러그와 소켓은 정렬 시 한쪽당 4 mm의 여유가 있었다. 이런 조건은 위치 탐색과 정밀 제어의 부담을 줄였을 가능성이 있다.
+
+### 표본과 일반화 범위
+
+- **장면 수와 반복성**　250회는 50개 장면에 다섯 방식을 한 번씩 적용한 결과다. 과제별로 방식당 10회이고, 시험지와 플러그에서는 두 조건이 같은 배치를 공유한다. 동일 장면·방식의 반복 실행이 없어 모델 응답의 변동성을 분리하기 어렵다. 난이도 등급도 설계 단계의 예상치다.
+- **센서의 기여도**　플러그의 합성 체결음은 시간·주파수 그림으로 전달했다. 신호를 받은 기록만으로 모델이 그 신호에 의존했다고 판단할 수 없다. 센서별 신호를 가리거나 바꿔 제시한 대조군은 없었다.
+- **실물 적용**　MuJoCo의 강체 플러그와 접촉력 기반 잠금 장치는 전선의 휨과 실제 걸쇠 변형을 재현하지 않는다. 실물 로봇에서의 성공률과 안전성은 별도 검증이 필요하다.
+
+후속 검증에서는 별도 장면에서 난도를 먼저 점검하고, 같은 배치에서 각도 안내 유무와 센서 제공 조건을 하나씩 바꿔 반복 측정할 수 있다. 성공 기준과 호출 예산, 오류 지표는 실행 전에 정해 두는 편이 좋다.
+"""
+    else:
+        text=text.replace(f"[이전 실험과 비교]({PAGE}#previous) · [실험의 한계](#실험의-한계) · ","")
+    text+="""
 
 ## 실행 기록
 
@@ -294,6 +327,11 @@ A는 모든 센서를 받고 C는 따로 요청한다. E는 동작 후 받을 �
     write(BASE/"README.md",text)
     index=DOCS/"index.html"
     html=index.read_text(encoding="utf-8")
+    # Inline the same numeric rows for offline use and file:// previews.
+    payload=json.dumps(cohorts,separators=(",",":"),allow_nan=False)
+    html, count=re.subn(r'(<script id="previous-data" type="application/json">).*?(</script>)',
+                       lambda m: m[1]+payload+m[2],html,flags=re.S)
+    assert count==1
     for name in ("style.css","data.js","study.js"):
         digest=hashlib.sha256((DOCS/name).read_bytes()).hexdigest()[:14]
         html=re.sub(r'\./'+re.escape(name)+r'(?:\?v=[a-f0-9]+)?',f"./{name}?v={digest}",html)

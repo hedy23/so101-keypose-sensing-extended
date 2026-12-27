@@ -67,6 +67,39 @@ usd_without_cache = (input_tokens × 8 + output_tokens × 40) / 1,000,000
 
 추론 토큰은 출력에 포함된다. 실패와 거부를 포함한 환산액을 각각 전체 호출 수, 에피소드 수, 성공 수로 나눠 호출당·실행당·성공당 금액을 계산한다. 분모가 0인 항목은 비워 둔다. 반올림 전 각 호출의 금액을 더해 에피소드별 합계, 전체 토큰으로 계산한 합계와 일치하는지 확인했다. 캐시 미적용 값은 같은 입력에 단가만 바꿔 계산한 가정이다.
 
+<a id="keypose"></a>
+
+## 이전 연구와의 비교 기준
+
+[Keypose Sensing](https://github.com/hedy23/so101-keypose-sensing)의 공개 결과 80회와 이번 250회를 비교했다. 비교 단위는 관측·계획 방식별 실행 1회다. 서로 다른 과제와 장면을 사용했으므로 두 연구 사이의 변화량은 기술 통계로 제시한다. 같은 시드에 대한 짝비교는 각 연구 안에서만 가능하다.
+
+| 구분 | Keypose Sensing | Thermal & Touch |
+|---|---|---|
+| 방식별 구성 | 캔과 시험지 각 6회, 스포이드와 통 각 2회 | 배터리·시험지·캔·밸브·플러그 각 10회 |
+| 실행 당시 모델 | GPT-6.2 Astra · Extra High (`xhigh`) | GPT-6.3 Astra · Ultra |
+| 대화 이력 | 판단마다 새 세션, 최근 5회 이력 전달 | 한 세션에서 최대 8회 판단, 새 세션에 최근 5회 이력과 센서별 마지막 표본 전달 |
+| 그리퍼 외형 | A·C·E는 연구실 R4, A′·F는 공개 근사형 | 모두 공개 근사형 |
+
+기존 저장소에서 새 실행에 쓰는 기본 모델과 공개된 80회를 실제 수행한 모델은 다르다. 비교에는 [당시 A·C·E의 실행 설정](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/experiments/2026-12-05/subscription-study/README.ko.md)과 [A′·F의 실행 기록](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/experiments/keypose-study/manifest.json)을 사용했다.
+
+### 원자료와 재계산
+
+- 기존 80회는 [전체 집계](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/experiments/keypose-study/keypose-summary.csv)의 `task=all` 행을 기준으로 삼았다. [A·C·E의 장면별 calls.csv](https://github.com/hedy23/so101-keypose-sensing/tree/f51291420939046f540c8284bbcd9e4eadc2cb6a/docs/sensing-feedback/executions) 596건과 [A′·F의 calls.csv](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/experiments/keypose-study/calls.csv) 325건에서 방식별 입력·캐시·출력·추론 토큰과 첫 호출(`call=1`)의 입력을 합산했다.
+- 이번 250회는 [방식별 합계](docs/summary.csv)와 [호출별 기록](docs/steps.csv) 4,229건을 사용했다. `step=0`은 초기 관측이고 첫 호출은 `step=1`이다. [집계 코드](bench/keypose.py)가 기존 합계와 이번 기록을 같은 방식으로 계산해 [비교표](docs/keypose-comparison.csv)를 만든다. `AP`는 A′다.
+- 실행당 토큰은 총토큰을 실패 포함 실행 수로 나눴다. 호출당 평균은 모든 호출을 같은 가중치로 집계했다. 캐시 비율은 전체 입력 중 캐시 입력의 비중이다. `usd_with_other_cache_per_episode`는 입력·출력 수를 유지한 채 같은 방식의 다른 연구 캐시 비율을 적용한다. 할인 제외는 캐시 비율을 0으로 둔다. 두 값 모두 가격 계산만 바꾼 가정이며 모델이 다른 행동을 택할 가능성은 반영하지 않는다.
+
+### 세션 안에서 입력은 얼마나 늘었나?
+
+이번 실험에서 A·C·E 모두 첫 8회가 한 세션에 이어진 42개 장면을 골랐다. 각 방식의 `step` 1~8이 모두 있고 `block_turn`이 해당 단계와 일치하며 `restored=False`인 장면이다. 같은 단계까지 온 장면끼리 비교하기 위한 사후 분석이다.
+
+| 방식 | 첫 호출 평균 입력 | 8번째 평균 입력 | 8번째 평균 비캐시 입력 |
+|---|---:|---:|---:|
+| A | 4,385 | 21,416 | 3,016 |
+| C | 2,424 | 5,529 | 717 |
+| E | 2,495 | 7,225 | 1,342 |
+
+8번째 호출에서 A의 입력 중 평균 18,400토큰은 캐시로 읽었다. 그 부분에 할인을 적용해도 A는 C·E보다 일반 입력이 많았다. 첫 8회를 채우기 전에 끝난 장면 등이 빠져 있고 같은 호출 번호라도 진행한 동작이 서로 다르다. 이 수치를 세션 유지나 센서 하나의 순수한 비용 효과로 해석할 수 없다.
+
 ## 관측 기록과 비교 화면
 
 - [실행별 센서와 판단](https://hedy23.github.io/so101-thermal-touch/#explore)에서 해당 단계에 반환된 카메라·열화상·소리 그림을 확인한다. 사진은 표시용 WebP 사본이다. 호출을 거부할 때는 새 센서 측정 없이 과거 표본이 남을 수 있다. 반환된 센서의 표본 시각과 해당 호출 전의 시뮬레이션 시간을 비교해 구분한다.

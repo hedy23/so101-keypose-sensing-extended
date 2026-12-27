@@ -567,7 +567,48 @@
     c.append(highlights,table(["방식","성공 / 완료","일반 입력","캐시 입력","출력","총 환산액","실행당","성공당","호출당"],
       group.map((v,i)=>v.episodes?[label(arms[i]),v.successes+" / "+v.episodes,...["usd_input","usd_cached","usd_output","usd_equivalent","usd_per_episode","usd_per_success","usd_per_call"].map(k=>usd(v[k],k==="usd_per_call"?4:3))]:[label(arms[i]),...Array(8).fill("—")])));
     const rule=el("p","100만 토큰당 일반 입력 $8 · 캐시 읽기 $0.40 · 출력 $40. 추론은 출력에 포함합니다. 캐시 쓰기 토큰은 0개입니다. ","note");
-    const a=el("a","GPT-6.3 Astra 표준 요금표");a.href="https://developers.openai.com/api/docs/models/gpt-6.3-astra";rule.append(a);c.append(rule);return c;
+    const a=el("a","GPT-6.3 Astra 표준 요금표");a.href="https://developers.openai.com/api/docs/models/gpt-6.3-astra";
+    const prior=el("a","기존 실험과 비용·캐시 비교");prior.href="#previous";
+    rule.append(a);if(complete===250)rule.append(" · ",prior);
+    c.append(rule);return c;
+  }
+  function previousStudy(){
+    const rows=JSON.parse($("previous-data").textContent);
+    if(!rows.length)return;
+    const selector=$("previous-metric"),chart=$("previous-chart");
+    const captions={
+      usd_per_episode:"두 실험에 같은 API 단가를 적용하고 총액을 전체 실행 횟수로 나눴습니다. 실제 구독 청구액과 다릅니다.",
+      usd_without_cache_per_episode:"입력과 출력은 기록 그대로 두고 캐시된 입력에도 일반 입력 단가를 적용한 가정입니다.",
+      usd_with_other_cache_per_episode:"기존 사용량에는 이번 캐시 비율을, 이번 사용량에는 기존 캐시 비율을 적용한 가정입니다. 각 방식의 비율만 서로 바꿨습니다.",
+      cache_fraction:"전체 입력 토큰 중 캐시로 읽은 토큰의 비율입니다. 캐시로 읽어도 총토큰에는 한 번 포함됩니다.",
+      tokens_per_episode:"입력과 출력의 합을 전체 실행 횟수로 나눴습니다. 캐시 할인은 토큰 수에 영향을 주지 않습니다.",
+      calls_per_episode:"한 장면이 끝날 때까지 모델을 몇 번 호출했는지 평균을 냈습니다. 센서만 요청한 호출도 포함합니다.",
+      tokens_per_call:"입력과 출력의 합을 전체 호출 수로 나눈 값입니다. 앞선 관측과 대화 이력도 입력에 들어갑니다.",
+      first_input_per_episode:"각 실행의 첫 판단에 사용한 평균 입력입니다. 장면 안에서 이전 판단의 이력이 쌓이기 전입니다.",
+      reasoning_per_call:"추론 토큰 합계를 전체 호출 수로 나눈 값입니다. 추론 토큰은 출력 토큰에 포함됩니다."
+    };
+    function draw(){
+      const key=selector.value,limit=key==="cache_fraction"?1:Math.max(...rows.map(r=>r[key]));
+      const format=v=>key.startsWith("usd_")?usd(v):key==="cache_fraction"?num(v*100,2)+"%":num(v,key==="calls_per_episode"?2:0);
+      chart.replaceChildren();
+      for(const a of arms){
+        const group=el("div",null,"history-pair");
+        group.append(el("b",label(a)+" · "+strategy[a][0]));
+        for(const r of rows.filter(r=>r.arm===a)){
+          const line=el("div",null,"history-line "+r.study);
+          const track=el("span"),bar=el("i");
+          bar.style.width=(100*r[key]/limit)+"%";
+          track.append(bar);
+          line.append(el("span",r.study==="keypose"?"기존":"이번"),track,el("strong",format(r[key])));
+          group.append(line);
+        }
+        chart.append(group);
+      }
+      $("previous-caption").textContent=captions[key];
+    }
+    selector.addEventListener("change",draw);
+    draw();
+    $("previous").hidden=false;
   }
   function summaryLinks(){
     const all=summary.all;
@@ -740,7 +781,11 @@
       return [t,num(rows.length),num(avg("input_tokens")),num(avg("cached_input_tokens")),field(median(rows.map(s=>s.wall_s)),"초",2),usd(avg("usd_equivalent"),4)];
     })));
   }
-  if(live){summaryLinks();syncPanel();if(complete===250&&target===250)observations()}
+  if(complete!==250||target!==250){
+    $("limitations").hidden=true;
+    document.querySelectorAll('a[href="#previous"],a[href="#limitations"]').forEach(link=>link.hidden=true);
+  }
+  if(live){summaryLinks();syncPanel();if(complete===250&&target===250){previousStudy();observations()}}
   createTasks();
   chooseRecord(Number(params.get("step")),false);
   renderResults();

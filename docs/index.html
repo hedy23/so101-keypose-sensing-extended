@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0d2029">
   <meta name="description" content="SO-101 로봇의 다섯 가지 온도·촉각·청각 과제에서 센서를 요청하는 방식과 한 번에 계획하는 자세 수를 비교합니다.">
   <title>온도와 촉각, 소리로 움직이는 로봇 · SO-101</title>
-  <link rel="stylesheet" href="./style.css?v=68e32605e1975e">
+  <link rel="stylesheet" href="./style.css?v=8fc0e904772873">
   <script defer src="./data.js?v=47fd9f5592d75e"></script>
-  <script defer src="./study.js?v=926ce1a72e1ec5"></script>
+  <script defer src="./study.js?v=fab8c94bcc8e64"></script>
 </head>
 <body>
 <a href="#explore" class="skip">시뮬레이션으로 이동</a>
@@ -48,8 +48,8 @@
   <div id="findings" class="findings"></div>
   <nav class="jump-links" aria-label="연구 목차">
     <a href="#explore">영상과 센서</a><a href="#compare">다섯 영상 동시 재생</a><a href="#paired-scenes">장면별 비교</a>
-    <a href="#cost">달러 환산</a><a href="#ef-flow">E와 F</a><a href="#signals">온도·체결음</a>
-    <a href="#feedback">오류 후 관측</a><a href="#rig">장비</a><a href="#record">자료</a>
+    <a href="#cost">달러 환산</a><a href="#previous">이전 실험과 비교</a><a href="#ef-flow">E와 F</a><a href="#signals">온도·체결음</a>
+    <a href="#feedback">오류 후 관측</a><a href="#limitations">실험의 한계</a><a href="#rig">장비</a><a href="#record">자료</a>
   </nav>
   <section id="explore">
     <div class="section-title"><h2>과제별 시뮬레이션</h2><span>과제를 선택해 동작과 센서 기록을 살펴보세요.</span></div>
@@ -144,11 +144,80 @@
     <div id="results" aria-live="polite"></div>
     <div id="downloads" class="downloads" hidden></div>
   </section>
+  <section id="previous" aria-labelledby="previous-title" hidden>
+    <div class="section-title">
+      <h2 id="previous-title">이전 실험과 비교하면 왜 비용 순위가 바뀌었을까?</h2>
+      <a href="https://github.com/hedy23/so101-keypose-sensing">기존 실험 · SO-101 Keypose Sensing <svg aria-hidden="true"><use href="#out"/></svg></a>
+    </div>
+    <div class="card">
+      <p><strong>A·C·E 중 실행당 비용이 가장 낮은 방식은 A에서 E로 바뀌었습니다.</strong> A′와 F까지 포함하면 기존에는 F, 이번에는 E가 가장 저렴했습니다.</p>
+      <p class="note">기존 4개 과제와 이번 5개 과제의 전체 결과입니다. 실패를 포함해 방식별로 16회와 50회를 비교했습니다. 위의 집계 범위를 바꿔도 이 비교는 그대로입니다.</p>
+      <div class="history-layout">
+        <div>
+          <label class="scope">비교 지표
+            <select id="previous-metric">
+              <option value="usd_per_episode">실행당 환산액</option>
+              <option value="usd_without_cache_per_episode">실행당 환산액 · 캐시 할인 제외</option>
+              <option value="usd_with_other_cache_per_episode">실행당 환산액 · 캐시 비율 교환</option>
+              <option value="cache_fraction">입력 캐시 비율</option>
+              <option value="tokens_per_episode">실행당 총토큰</option>
+              <option value="calls_per_episode">실행당 호출 수</option>
+              <option value="tokens_per_call">호출당 총토큰</option>
+              <option value="first_input_per_episode">첫 호출의 입력 토큰</option>
+              <option value="reasoning_per_call">호출당 추론 토큰</option>
+            </select>
+          </label>
+          <div id="previous-chart" aria-live="polite" aria-atomic="true"></div>
+          <p class="note" id="previous-caption"></p>
+        </div>
+        <div class="history-explanation">
+          <h3>더 자주 호출한 C와 E가 토큰을 덜 쓴 이유</h3>
+          <p>매번 전체 센서를 받는 A는 호출당 토큰이 거의 그대로인 채 호출 수가 늘어 실행당 토큰이 42.1% 늘었습니다. 센서를 골라 받는 C와 E는 호출당 토큰이 각각 54.1%, 41.7% 줄었습니다. 더 자주 호출하고도 실행당 토큰을 각각 23.9%, 14.3% 덜 썼습니다.</p>
+          <h3>캐시 할인을 빼도 A가 C와 E보다 비쌉니다</h3>
+          <p>이번 사용량을 할인 없이 계산하면 A $1.271, C $1.215, E $1.021입니다. 다만 이번 사용량에 기존 캐시 비율을 적용하면 C가 E보다 저렴합니다. E의 캐시 비율이 36.22%에서 77.22%로 높아진 점은 두 방식의 순위에 영향을 줬습니다.</p>
+          <h3>GPT-6.3의 영향은 어디까지일까?</h3>
+          <p>기존에는 GPT-6.2 Astra의 Extra High 설정으로 매번 새 세션을 열었습니다. 이번에는 GPT-6.3 Astra의 Ultra 설정으로 최대 8회까지 대화를 이어 갔습니다. 이전 관측이 쌓이면서 전체 센서와 선택한 센서의 입력량 차이가 커졌을 수 있습니다.</p>
+          <p>이번에 세 방식 모두 처음 8회 동안 세션을 유지한 42개 장면에서 8번째 평균 입력은 A 21,416토큰, C 5,529토큰, E 7,225토큰이었습니다. 첫 호출의 입력 구성과 과제도 달라져 모델 버전의 영향만 따로 추정할 수 없습니다.</p>
+        </div>
+      </div>
+      <nav class="jump-links" aria-label="이전 실험 비교 자료">
+        <a href="https://hedy23.github.io/so101-keypose-sensing/">기존 결과 페이지</a>
+        <a href="./keypose-comparison.csv" download>두 실험의 집계 CSV</a>
+        <a href="https://github.com/hedy23/so101-thermal-touch/blob/main/METHODS.md#keypose">출처와 계산 방법</a>
+      </nav>
+    </div>
+    <script id="previous-data" type="application/json">[{"study":"keypose","arm":"A","episodes":16,"successes":15,"calls":134,"input_tokens":1627477,"cached_input_tokens":664704,"output_tokens":40056,"reasoning_tokens":33086,"calls_per_episode":8.375,"tokens_per_call":12444.276119402984,"tokens_per_episode":104220.8125,"first_input_per_episode":11433.625,"reasoning_per_call":246.91044776119404,"cache_fraction":0.4084260484172741,"usd_per_episode":0.5981441,"usd_without_cache_per_episode":0.9138785,"usd_with_other_cache_per_episode":0.3419752239955939},{"study":"thermal-touch","arm":"A","episodes":50,"successes":50,"calls":600,"input_tokens":7268076,"cached_input_tokens":5376920,"output_tokens":134933,"reasoning_tokens":105485,"calls_per_episode":12.0,"tokens_per_call":12338.348333333333,"tokens_per_episode":148060.18,"first_input_per_episode":4392.2,"reasoning_per_call":175.80833333333334,"cache_fraction":0.7397996388590323,"usd_per_episode":0.45354672,"usd_without_cache_per_episode":1.27083856,"usd_with_other_cache_per_episode":0.819630882837983},{"study":"keypose","arm":"C","episodes":16,"successes":15,"calls":270,"input_tokens":2770939,"cached_input_tokens":1416960,"output_tokens":63775,"reasoning_tokens":50835,"calls_per_episode":16.875,"tokens_per_call":10498.940740740742,"tokens_per_episode":177169.625,"first_input_per_episode":9214.625,"reasoning_per_call":188.27777777777777,"cache_fraction":0.511364559089897,"usd_per_episode":0.871851,"usd_without_cache_per_episode":1.544907,"usd_with_other_cache_per_episode":0.4784414136377928},{"study":"thermal-touch","arm":"C","episodes":50,"successes":49,"calls":1399,"input_tokens":6528870,"cached_input_tokens":5290105,"output_tokens":213045,"reasoning_tokens":149904,"calls_per_episode":27.98,"tokens_per_call":4819.09578270193,"tokens_per_episode":134838.3,"first_input_per_episode":2438.0,"reasoning_per_call":107.15082201572552,"cache_fraction":0.8102634912320202,"usd_per_episode":0.41095924000000006,"usd_without_cache_per_episode":1.2150552,"usd_with_other_cache_per_episode":0.707583025206401},{"study":"keypose","arm":"E","episodes":16,"successes":15,"calls":192,"input_tokens":2050990,"cached_input_tokens":742784,"output_tokens":59564,"reasoning_tokens":48249,"calls_per_episode":12.0,"tokens_per_call":10992.46875,"tokens_per_episode":131909.625,"first_input_per_episode":9289.5,"reasoning_per_call":251.296875,"cache_fraction":0.36215876235379013,"usd_per_episode":0.8215825999999999,"usd_without_cache_per_episode":1.174405,"usd_with_other_cache_per_episode":0.42211751773323525},{"study":"thermal-touch","arm":"E","episodes":50,"successes":50,"calls":882,"input_tokens":5473550,"cached_input_tokens":4226645,"output_tokens":181628,"reasoning_tokens":130278,"calls_per_episode":17.64,"tokens_per_call":6411.766439909297,"tokens_per_episode":113103.56,"first_input_per_episode":2509.2,"reasoning_per_call":147.7074829931973,"cache_fraction":0.7721944624603776,"usd_per_episode":0.3786203600000001,"usd_without_cache_per_episode":1.0210704,"usd_with_other_cache_per_episode":0.7197616977603986},{"study":"keypose","arm":"AP","episodes":16,"successes":16,"calls":146,"input_tokens":1709445,"cached_input_tokens":777728,"output_tokens":49830,"reasoning_tokens":40538,"calls_per_episode":9.125,"tokens_per_call":12049.828767123288,"tokens_per_episode":109954.6875,"first_input_per_episode":10922.625,"reasoning_per_call":277.6575342465753,"cache_fraction":0.45495935815425476,"usd_per_episode":0.6098766999999999,"usd_without_cache_per_episode":0.9792975,"usd_with_other_cache_per_episode":0.37277894769905195},{"study":"thermal-touch","arm":"AP","episodes":50,"successes":50,"calls":555,"input_tokens":6970985,"cached_input_tokens":5207023,"output_tokens":160896,"reasoning_tokens":126878,"calls_per_episode":11.1,"tokens_per_call":12850.236036036036,"tokens_per_episode":142637.62,"first_input_per_episode":4543.4,"reasoning_per_call":228.60900900900901,"cache_fraction":0.746956563527249,"usd_per_episode":0.45260690400000003,"usd_without_cache_per_episode":1.2440744,"usd_with_other_cache_per_episode":0.7620041410819534},{"study":"keypose","arm":"F","episodes":16,"successes":15,"calls":179,"input_tokens":1818494,"cached_input_tokens":1001472,"output_tokens":50246,"reasoning_tokens":38251,"calls_per_episode":11.1875,"tokens_per_call":10439.888268156425,"tokens_per_episode":116796.25,"first_input_per_episode":8847.5,"reasoning_per_call":213.6927374301676,"cache_fraction":0.5507150422272495,"usd_per_episode":0.5591628000000001,"usd_without_cache_per_episode":1.034862,"usd_with_other_cache_per_episode":0.37413030781646484},{"study":"thermal-touch","arm":"F","episodes":50,"successes":49,"calls":793,"input_tokens":5137655,"cached_input_tokens":3929928,"output_tokens":204544,"reasoning_tokens":150640,"calls_per_episode":15.86,"tokens_per_call":6736.694829760403,"tokens_per_episode":106843.98,"first_input_per_episode":2677.2,"reasoning_per_call":189.96216897856243,"cache_fraction":0.7649264109793281,"usd_per_episode":0.38831094400000005,"usd_without_cache_per_episode":0.98566,"usd_with_other_cache_per_episode":0.5555936486783459}]</script>
+  </section>
   <section id="analysis" hidden>
     <div class="section-title"><h2>어떤 판단에서 차이가 났을까?</h2><span>같은 50개 장면에서 다섯 방식 비교</span></div>
     <div id="ef-flow" class="card"></div>
     <div id="signals" class="card"></div>
     <div id="feedback" class="card"></div>
+  </section>
+  <section id="limitations" aria-labelledby="limitations-title">
+    <div class="section-title">
+      <h2 id="limitations-title">실험의 한계</h2>
+      <a href="https://github.com/hedy23/so101-thermal-touch#실험의-한계">해석과 후속 검증 <svg aria-hidden="true"><use href="#out"/></svg></a>
+    </div>
+    <div class="card">
+      <h3>최종 성공률 99.2%로는 다섯 방식의 실력 차이를 가리기 어렵습니다</h3>
+      <p class="note">성공은 주어진 안내와 호출 한도 안에서 과제를 마쳤다는 뜻입니다. 같은 실행에서 잘못된 명령을 고칠 수 있었습니다.</p>
+      <div class="outcome-strip" role="img" aria-label="오류 기록 없이 성공 28회, 오류 후 성공 220회, 실패 2회">
+        <span style="flex:28"></span><span style="flex:220"></span><span style="flex:2"></span>
+      </div>
+      <div class="outcome-legend">
+        <span>오류 기록 없이 성공 <b>28회 · 11.2%</b></span>
+        <span>오류 후 성공 <b>220회 · 88.0%</b></span>
+        <span>실패 <b>2회 · 0.8%</b></span>
+      </div>
+    </div>
+    <dl class="notes">
+      <div><dt>천장 효과</dt><dd>배터리·시험지·캔·밸브에서 200회 모두 성공했습니다. 전체 50개 장면 중 48개에서 다섯 방식이 모두 성공했습니다. 나머지 두 장면은 C와 F가 각각 한 번씩 플러그 삽입 전에 호출 한도에 도달했습니다. 두 실패를 체결음 판별 오류로 볼 근거는 없습니다.</dd></div>
+      <div><dt>성공까지의 과정</dt><dd>A와 E는 모두 50회 성공했습니다. <a href="#calls">20회 호출 이내에 끝낸 횟수</a>는 A 50회, E 31회였고 E의 실행당 환산액은 A보다 16.5% 낮았습니다. 20회 기준은 기존 기록을 다시 센 값입니다. 실제 호출 한도를 줄여 시험하지 않았습니다.</dd></div>
+      <div><dt>오류 수정과 안내</dt><dd>오류가 기록된 453개 호출 중 446개에서 대체 각도를 안내했습니다. 좌표와 체결음 정보, 밸브의 50° 멈춤 장치도 과제를 쉽게 했을 수 있습니다. 안내를 끈 대조군이 없어 <a href="#feedback">오류 후 성공</a> 중 몇 건이 안내 덕분인지 알 수 없습니다. 오류 기록 없이 성공한 28회는 모두 시험지 과제였습니다. 이 사후 지표는 실행 가능한 잘못된 동작을 놓칠 수 있어 첫 시도 정확도로 쓸 수 없습니다.</dd></div>
+      <div><dt>표본과 반복성</dt><dd>50개 장면에 다섯 방식을 한 번씩 적용했습니다. 방식별 98%와 100%의 차이는 한 건입니다. 시험지와 플러그의 일부 조건은 배치를 공유합니다. 같은 조건의 반복 측정이 없어 모델 응답의 변동성과 방식 차이를 분리하기 어렵습니다.</dd></div>
+      <div><dt>센서와 실물 적용</dt><dd>합성 체결음을 시간·주파수 그림으로 전달했습니다. 해당 신호를 가린 대조군이 없어 모델이 그 신호에 얼마나 의존했는지 알 수 없습니다. 전선의 휨과 걸쇠 변형도 구현하지 않았으므로 실제 로봇에서의 성공률은 별도 검증이 필요합니다.</dd></div>
+    </dl>
   </section>
   <section id="method">
     <div class="section-title"><h2>실험 방법</h2><a href="https://github.com/hedy23/so101-thermal-touch/tree/main/bench">실험 코드 <svg aria-hidden="true"><use href="#out"/></svg></a></div>

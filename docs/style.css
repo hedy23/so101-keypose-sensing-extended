@@ -249,7 +249,28 @@ footer a{font-weight:700}
 .jump-links,.sync-controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
 .jump-links a,.sync-controls button,.branches a,#call-ledger button{padding:7px 12px;font-size:14px;border-radius:7px;background:#e0f0ec;color:#075b50;font-weight:700;text-decoration:none}
 .jump-links a:hover,.sync-controls button:hover,.branches a:hover,#call-ledger button:hover{color:white;background:var(--accent)}
-#compare,#paired-scenes,#cost,#signals,#feedback,#record,#ef-flow{scroll-margin-top:18px}
+#compare,#paired-scenes,#cost,#previous,#signals,#feedback,#record,#ef-flow{scroll-margin-top:18px}
+.history-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,52px);margin:20px 0;border-block:1px solid var(--line);padding-block:20px}
+.history-layout .scope{flex-wrap:wrap;gap:8px}
+.history-pair{margin-top:12px;font-size:13px}
+.history-line{display:grid;grid-template-columns:32px 1fr 66px;align-items:center;gap:9px;line-height:1.7;color:var(--dim)}
+.history-line strong{text-align:right}
+.history-line span:nth-child(2){height:9px;border-radius:3px;background:var(--paper);overflow:hidden}
+.history-line i{display:block;height:100%;background:#92a5b0;border-radius:3px}
+.history-line.thermal-touch{color:var(--accent);font-weight:700}
+.history-line.thermal-touch i{background:#0a8973}
+.history-explanation h3{font-size:17px}
+.history-explanation p{margin-top:7px;font-size:14px;color:var(--dim);line-height:1.75}
+.history-explanation p+h3{margin-top:20px}
+.outcome-strip,.outcome-legend{display:flex;margin-top:15px}
+.outcome-strip{height:15px;border-radius:4px;overflow:hidden}
+.outcome-legend{gap:8px 26px;flex-wrap:wrap;font-size:14px}
+.outcome-legend span{display:flex;align-items:center;gap:8px}
+.outcome-legend span::before{content:"";width:10px;height:10px;border-radius:2px}
+.outcome-strip span:first-child,.outcome-legend span:first-child::before{background:#123f4a}
+.outcome-strip span:nth-child(2),.outcome-legend span:nth-child(2)::before{background:#4db89e}
+.outcome-strip span:last-child,.outcome-legend span:last-child::before{background:#bd482e}
+@media(max-width:850px){.history-layout{grid-template-columns:minmax(0,1fr)}}
 #compare .sync-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .sync-grid>div{display:grid;align-content:start;gap:6px;border:1px solid var(--line);background:var(--paper);border-radius:10px;overflow:hidden;padding:11px 10px}
 .sync-grid a,.observatory h3,.sync-grid span{font-weight:700;color:var(--accent)}
