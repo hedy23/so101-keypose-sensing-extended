@@ -56,7 +56,12 @@
       </div>
       <div class="body-grid">
         <div class="timeline">
-          <div class="stage">
+          <div id="view-switch" hidden>
+            <button type="button" id="view-film">연구자 시점 영상</button>
+            <button type="button" id="view-sensor">모델 관측 기록</button>
+          </div>
+          <video hidden playsinline preload="metadata" controls id="film" aria-label="실측 명령으로 재현한 시뮬레이션 영상"></video>
+          <div class="stage" id="snapshot">
             <img alt="" id="frame" hidden>
             <p id="no-frame">프레임을 불러오는 중입니다.</p>
           </div>

@@ -77,6 +77,10 @@ def report(root,stage):
 
 """
     if done<250:text+="완료한 에피소드만 집계했다. 아직 방식마다 과제 구성이 다를 수 있어 전체 순위를 매기지 않는다. 미완료와 실행 오류는 과제 실패에 넣지 않는다.\n\n"
+    films=[e for e in d["episodes"] if e.get("film")]
+    if films:
+        pick=next((e for e in films if e["task"]=="plug" and e["success"]),films[0])
+        text+=f"**[실제 명령으로 재현한 영상 {len(films)}편]({PAGE}?case={pick['id']}#explore)**　각 장면에서 연구자 시점과 모델이 받은 관측을 바꿔 볼 수 있다. 영상은 기록된 명령을 다시 실행해 시뮬레이션 시각과 물리 판정을 대조했다.\n\n"
     text+="""## 어느 과제에서 성공했나?
 
 칸마다 성공 횟수와 완료 횟수를 표시한다. 과제 이름을 누르면 시뮬레이션과 센서 기록을 볼 수 있다.

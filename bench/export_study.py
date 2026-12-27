@@ -400,6 +400,17 @@ def live_episodes(args, assets):
                           simulation_s=number(r["simulation_s"]), metrics=metrics(d["physical"]),
                           steps=steps, has_media=has_media)
                 ep.update(stats([ep]))
+                film=Path("films")/(ep["id"]+".mp4")
+                video=args.out/film
+                meta=video.with_suffix(".json")
+                if video.is_file() and meta.is_file():
+                    info=read(meta)
+                    if info["source_sha256"]!=hashlib.sha256((folder/"turns.jsonl").read_bytes()).hexdigest():
+                        raise ValueError("Replay source mismatch")
+                    if info["mp4_sha256"]!=hashlib.sha256(video.read_bytes()).hexdigest():
+                        raise ValueError("Replay checksum mismatch")
+                    ep["film"]=film.as_posix()
+                    ep["fps"]=info["fps"]
                 episodes.append(ep)
     return episodes, errors
 
@@ -447,14 +458,14 @@ def export_csv(data, out):
     info = ["id", "scene", "task", "level", "arm", "index", "seed", "hot", "manual_lock"]
     eps = data["episodes"]
     csv_file(out / CSV["episodes"],
-             info + ["outcome", "success", "reason", "simulation_s", "has_media"] + measures + sorted(PHYSICAL - {"manual_lock"}),
+             info + ["outcome", "success", "reason", "simulation_s", "has_media","film","fps"] + measures + sorted(PHYSICAL - {"manual_lock"}),
              ({**ep, **ep["metrics"]} for ep in eps))
 
     def step_rows():
         for e in eps:
             for step in e["steps"]:
                 row = {**{key: e[key] for key in info}, **step}
-                for key in ("action", "requested", "delivered", "touch_N"):
+                for key in ("action", "requested", "delivered", "touch_N", "wire_images"):
                     row[key] = compact(row[key]) if row[key] is not None else None
                 for key in ("frame", "thermal", "audio"):
                     if (row[key] or "").startswith("data:"):

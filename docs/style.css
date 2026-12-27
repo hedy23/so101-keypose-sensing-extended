@@ -79,6 +79,11 @@ section{margin-top:42px}
 .case-ref{color:var(--dim);font-family:ui-monospace,"Cascadia Code",monospace;letter-spacing:0}
 .body-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(330px,1fr);align-items:start;gap:26px;padding:22px}
 .timeline{background:var(--night);color:#d5e2e4;border-radius:11px;overflow:hidden}
+#film{width:100%;aspect-ratio:16/9;background:#09181e}
+#view-switch{display:flex;gap:6px;padding:10px 15px;background:#102e37}
+#view-switch button{color:#c8dfe6;border-radius:5px;padding:6px 11px;font-size:13px;font-weight:650}
+#view-switch button[aria-pressed=true]{background:#dcfff5;color:#134c48}
+#film[hidden],#view-switch[hidden],#snapshot[hidden]{display:none}
 .stage{display:grid;place-items:center;background:#0a181d;aspect-ratio:16/9;position:relative}
 .stage img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .stage p{text-align:center;font-size:14px;padding:14px}

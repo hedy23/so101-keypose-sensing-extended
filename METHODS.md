@@ -71,6 +71,12 @@ Copy-Item gallery/*.wav docs
 python -X utf8 bench/report.py runs/test
 ~~~
 
+연구자 시점의 영상은 아래 명령으로 생성한다. 저장한 명령으로 같은 장면을 다시 실행해 각 판단 전후의 가상 시각과 최종 물리량을 대조한다. 640 × 360 외부 카메라와 모의 마이크를 사용하며 정지 구간에는 자세가 같은 프레임을 재사용한다. 주로 초당 10프레임이며 초기 영상의 프레임 속도는 CSV에 따로 기록한다. 가려진 캔 과제에서도 관람용 영상은 가리지 않는다. 영상 생성 뒤 위의 집계 명령을 다시 실행하면 확인한 파일이 페이지에 연결된다.
+
+~~~powershell
+python -X utf8 bench/films.py --repo "$repo" --root runs/test --out docs/films
+~~~
+
 [원 연구](https://github.com/jhyeong687/so101-sensing-cost) · [기반 프로젝트](https://hedy23.github.io/so101-keypose-sensing/) · [Selective Attention](https://youngchae912.github.io/SelectiveAttention/) · [Meta-World](https://metaworld.farama.org/benchmark/task_descriptions/)
 
 위 과제는 자체 설계한 변형이다. 각 과제에 부여한 난이도는 예상이며 통계적으로 검증한 난이도가 아니다. 한 과제·방식의 표본은 10회다. 가열 및 체결음 쌍은 동일한 배치를 공유하므로 50개 배치가 모두 독립이라는 가정을 피한다.

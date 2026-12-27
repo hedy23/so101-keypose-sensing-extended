@@ -80,7 +80,7 @@
   const params=new URLSearchParams(location.search);
   const deepLink=episodes.find(e=>e.id===params.get("case"));
   let task=tasks.find(t=>t[0]===(deepLink?.task||params.get("task")))||tasks[0];
-  let arm=deepLink?.arm||params.get("arm")||"control";
+  let arm=deepLink?.arm||params.get("arm")||episodes.find(e=>e.task===task[0] && e.film)?.arm||"control";
   let preferred=deepLink?.index, record=null, steps=[], step=0, timer=null;
   const taskData=()=>data.tasks?.find(t=>t.id===task[0]) || {};
   const choices=()=>episodes.filter(e=>e.task===task[0] && e.arm===arm).sort((a,b)=>a.index-b.index);
@@ -130,7 +130,10 @@
       const media=data.tasks?.find(o=>o.id===t[0]);
       const b=button("",()=>{
         if (task===t) return;
-        task=t; chooseRecord();
+        task=t;
+        if(arm!=="control"&&!episodes.some(e=>e.task===task[0]&&e.arm===arm))
+          arm=episodes.find(e=>e.task===task[0])?.arm||"control";
+        chooseRecord();
         $("scope").value=task[0]; renderResults();
         if(innerWidth<=600) b.scrollIntoView({inline:"center",block:"nearest"});
       },t===task,"task");
@@ -174,7 +177,7 @@
       const branch=e.task==="plug" && typeof e.manual_lock==="boolean"
         ? (e.manual_lock?" · 수동 잠금":" · 자동 잠금")
         : e.hot===true?" · 가열":e.hot===false?" · 비가열":"";
-      const o=option(String(e.index),"장면 "+two(e.index+1)+branch+" · "+(e.success?"성공":"실패")+(e.has_media?" · 영상":" · 명령"));
+      const o=option(String(e.index),"장면 "+two(e.index+1)+branch+" · "+(e.success?"성공":"실패")+(e.film?" · 영상":e.has_media?" · 관측":" · 명령"));
       o.selected=e===record;$("cases").append(o);
     }
     $("case-ref").textContent=control?(d.control_case||"개발 장면"):(record?.id||"");
@@ -198,11 +201,48 @@
       "모델이 지시한 동작을 순서대로 표시합니다. 실제 기록된 이미지만 보여 주며 사진이 없는 단계에서는 이전 사진을 재사용하지 않습니다. 재생 간격은 시뮬레이션 시간과 다릅니다.";
     $("scrub").max=Math.max(1,steps.length-1);
     $("scrub").disabled=$("play").disabled=steps.length<2;
+    const movie=$("film");
+    movie.pause();movie.removeAttribute("src");movie.onloadedmetadata=null;
+    const hasMovie=safePath(record?.film);
+    $("view-switch").hidden=!hasMovie;
+    if(hasMovie){
+      movie.src=record.film;
+      movie.onloadedmetadata=()=>seekVideo();
+      $("player-note").textContent="영상은 실제 명령을 같은 물리 환경에서 재실행한 연구자 시점입니다. 카메라 가림과 센서 선택은 ‘모델 관측 기록’에서 확인하세요. 단계 버튼은 해당 명령이 끝난 시점으로 이동합니다.";
+    }
+    movie.load();
+    changeView(hasMovie);
     display(index,remember);
     renderChecks();
   }
-  function display(n,remember=true){
+  function changeView(video){
+    stop();
+    $("film").hidden=!video;$("snapshot").hidden=video;
+    $("view-film").setAttribute("aria-pressed",String(video));
+    $("view-sensor").setAttribute("aria-pressed",String(!video));
+    if(video)seekVideo();
+  }
+  function seekVideo(){
+    const v=$("film");
+    if(v.hidden||!v.readyState)return;
+    v.currentTime=Math.max(0,(steps[step]?.time_s||.25)-(steps[0]?.time_s||.25));
+  }
+  $("view-film").onclick=()=>changeView(true);
+  $("view-sensor").onclick=()=>changeView(false);
+  $("film").ontimeupdate=()=>{
+    const v=$("film");
+    if(v.hidden||v.paused)return;
+    const now=v.currentTime+(steps[0]?.time_s||.25);
+    let j=0;
+    while(j+1<steps.length && steps[j+1].time_s<=now+.001)j++;
+    if(j!==step)display(j,false,false);
+  };
+  $("film").onplay=()=>{$("play-icon").setAttribute("href","#pause");$("play").setAttribute("aria-label","일시 정지")};
+  $("film").onpause=()=>{$("play-icon").setAttribute("href","#start");$("play").setAttribute("aria-label","자동 재생")};
+  $("film").onended=()=>display(steps.length-1,true,false);
+  function display(n,remember=true,seek=true){
     step=Math.max(0,Math.min(steps.length-1,Number.isInteger(n)?n:0));
+    if(seek)seekVideo();
     const s=steps[step]||{};
     const act=s.action||{};
     const name=actions[act.skill]||act.skill||"명령 없음";
@@ -240,11 +280,17 @@
     if(remember) saveView();
   }
   function stop(){
+    $("film").pause();
     clearInterval(timer);timer=null;
     $("play-icon").setAttribute("href","#start");
     $("play").title="자동 재생";$("play").setAttribute("aria-label","자동 재생");
   }
   $("play").onclick=()=>{
+    if(!$("film").hidden){
+      const v=$("film");
+      if(v.paused)v.play().catch(()=>changeView(false));else v.pause();
+      return;
+    }
     if(timer!==null){stop();return}
     if(step>=steps.length-1) display(0);
     $("play-icon").setAttribute("href","#pause");
