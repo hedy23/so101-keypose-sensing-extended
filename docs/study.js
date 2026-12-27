@@ -160,7 +160,7 @@
     if(!taskArms.includes(arm)) arm="control";
     const control=arm==="control";
     const eps=choices();
-    record=eps.find(e=>e.index===preferred)||eps[0]||null;
+    record=eps.find(e=>e.index===preferred)||eps.find(e=>e.film)||eps[0]||null;
     if(record) preferred=record.index;
     [...$("tasks").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(tasks[i]===task)));
     $("sources").replaceChildren();

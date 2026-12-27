@@ -1,7 +1,7 @@
 """Update the public research tables from a single verified snapshot."""
 from pathlib import Path
 from collections import Counter,defaultdict
-import argparse,csv,json,math,io,hashlib,wave
+import argparse,csv,json,hashlib,wave,re
 from export_study import ARMS, LEVELS, write_atomic, stats, compact
 from scenes import schedule
 from PIL import Image
@@ -132,6 +132,14 @@ A는 모든 센서를 받고 C는 따로 요청한다. E는 동작 후 받을 �
 개발용 정상 동작 10건, 의도한 실패 12건과 센서 전달 검사 50건은 성적에서 제외했다. 물리 시뮬레이션의 결과이며 실제 로봇에서의 성능을 보장하지 않는다.
 """
     write(BASE/"README.md",text)
+    index=DOCS/"index.html"
+    html=index.read_text(encoding="utf-8")
+    for name in ("style.css","data.js","study.js"):
+        digest=hashlib.sha256((DOCS/name).read_bytes()).hexdigest()[:14]
+        html=re.sub(r'\./'+re.escape(name)+r'(?:\?v=[a-f0-9]+)?',f"./{name}?v={digest}",html)
+    ids=re.findall(r' id="([^"]+)"',html)
+    assert len(ids)==len(set(ids))
+    write(index,html)
     print(status,done,"episodes",all_["calls"],"calls",pair,"fully paired scenes")
 
 if __name__=="__main__":
