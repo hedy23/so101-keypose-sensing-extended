@@ -51,6 +51,20 @@ manual_lock click_count squeeze_s latched peak_squeeze_N insert_s audio_received
 TOKENS = ("input_tokens", "cached_input_tokens", "uncached_input_tokens", "output_tokens",
           "total_tokens", "cache_fraction")
 CSV = {key: key + ".csv" for key in ("summary", "episodes", "steps", "skills")}
+PRICING = dict(model=MODEL, tier="Standard", currency="USD", unit_tokens=1000000,
+               input=8, cached_input=0.4, output=40, max_input=272000,
+               source="https://developers.openai.com/api/docs/models/gpt-6.3-astra")
+MONEY = ("usd_input","usd_cached","usd_output","usd_equivalent","usd_without_cache")
+
+def equivalent(u):
+    """Equivalent at Standard short-context rates. Integers in tenths of a microdollar."""
+    if not u or u.get("input_tokens") is None:
+        return dict.fromkeys(MONEY)
+    i,c,o = (u[k] for k in ("input_tokens","cached_input_tokens","output_tokens"))
+    if not 0 <= c <= i or o<0:
+        raise ValueError("Inconsistent usage")
+    plain,read,out = (i-c)*80, c*4, o*400
+    return dict(zip(MONEY,[x/10000000 for x in (plain,read,out,plain+read+out,i*80+out)]))
 
 
 def read(path):
@@ -164,7 +178,13 @@ def stats(episodes):
     uninterrupted=[ep for ep in episodes if not ep.get("restored_calls",0) and not ep.get("standby_overlap",False)]
     clean_wall=[sum(s["wall_s"] for s in ep["steps"] if s["step"])
                 for ep in uninterrupted] if wall is not None else []
+    costs=equivalent(receipts)
+    total=costs["usd_equivalent"]
     return dict(episodes=len(episodes), successes=successes,
+                **costs,usd_per_success=ratio(total,successes) if total is not None else None,
+                usd_per_episode=ratio(total,len(episodes)) if total is not None else None,
+                usd_per_call=ratio(total,len(steps)) if total is not None else None,
+                cache_write_input_tokens=sum(s.get("cache_write_input_tokens",0) or 0 for s in steps),
                 restored_calls=sum(ep.get("restored_calls",0) for ep in episodes),
                 resumed_episodes=sum(bool(ep.get("restored_calls")) for ep in episodes),
                 interrupted_episodes=len(episodes)-len(uninterrupted),
@@ -326,21 +346,34 @@ def live_step(n, packet, call, folder, assets, plug=False):
     delivered = list(dict.fromkeys(CHANNELS[k] for k in sensors if k in CHANNELS))
     heat = sensors.get("thermal", {})
     frame = source = thermal = audio = None
+    views={}
     if assets:
         for k in ("rgb_left", "rgb_right", "wrist_rgb", "depth"):
-            frame = assets.add(folder, sensors.get(k, {}).get("image"))
-            if frame:
-                source = k
-                break
+            img=assets.add(folder,sensors.get(k,{}).get("image"))
+            if img:
+                views[k]=img
+                if not frame:frame,source=img,k
         thermal = assets.add(folder, heat.get("image"), True)
-        if plug:
-            audio = assets.add(folder, sensors.get("audio", {}).get("image"))
+        audio = assets.add(folder, sensors.get("audio", {}).get("image"))
+    pads=None
+    if touch(sensors) is not None:
+        pads=[]
+        for side in ("touch_left","touch_right"):
+            forces=sensors[side]["xyz_N"]
+            if len(forces)!=77:raise ValueError("Unexpected tactile array")
+            pads.append([[i,*vec(v,3)] for i,v in enumerate(forces) if any(v)])
+    state=packet.get("robot") or packet
+    pose_state={k:number(state[k]) for k in ("tilt_deg","roll_deg","gripper_gap_mm") if k in state}
+    if "ee_m" in state:pose_state["ee_m"]=vec(state["ee_m"],3)
     now = call.get("simulation_after_s", packet.get("sim_t_s",
                    packet.get("robot", {}).get("sim_t_s")))
     return dict(step=n, action=act, time_s=number(now), frame=frame, frame_source=source,
+                views=views, taxels=pads, pose=pose_state,
+                sensor_times={k:number(v.get("t_s")) for k,v in sensors.items() if k in CHANNELS},
                 thermal=thermal, audio=audio, touch_N=touch(sensors), requested=requested,
                 delivered=delivered, wall_s=number(call.get("wall_s")),
                 reasoning_tokens=call.get("usage",{}).get("reasoning_output_tokens",0),
+                cache_write_input_tokens=call.get("usage",{}).get("cache_write_input_tokens"),
                 block_turn=call.get("block_turn"),wire_sha256=call.get("wire_sha256"),
                 wire_images=call.get("wire_images",[]),
                 simulation_before_s=number(call.get("simulation_before_s")),
@@ -348,7 +381,7 @@ def live_step(n, packet, call, folder, assets, plug=False):
                 restored=bool(call.get("restored_from_checkpoint")),
                 tilt_hint="Same XYZ/roll is reachable at tilt_deg=" in str(packet.get("error","")),
                 temperature_C=number(heat.get("cup_surface_roi_median_C")), thermal_time_s=number(heat.get("t_s")),
-                **tokens(call.get("usage")))
+                **tokens(call.get("usage")),**equivalent(call.get("usage")))
 
 def verified_runs(args):
     """Accept only finalized, identically configured, individually attested runs."""
@@ -387,6 +420,8 @@ def verified_runs(args):
                     raise ValueError("Duplicate finished episode: " + uid + "-" + arm)
                 logs = records(folder / "turns.jsonl")
                 for j,c in enumerate(logs,1):
+                    if c["usage"].get("cache_write_input_tokens")!=0 or c["usage"]["input_tokens"]>PRICING["max_input"]:
+                        raise ValueError("Price schedule needs verification for cache writes or long context")
                     receipt=read(root/".receipts"/uid/arm/f"{j:03d}.json")
                     if (receipt["key"]["prompt"]!=c["prompt_sha256"] or receipt["key"]["arm"]!=arm
                         or receipt["key"]["episode"]!=uid or receipt["key"]["call"]!=j
@@ -506,7 +541,8 @@ def export_csv(data, out):
                 "error_episodes","clean_successes","recovered_successes","clean_success_rate",
                 "recovered_success_rate","recovery_rate","restored_calls","resumed_episodes",
                 "interrupted_episodes","median_uninterrupted_elapsed_s","median_uninterrupted_model_s",
-                "next_tilt_matches","next_pose_matches"]
+                "next_tilt_matches","next_pose_matches","cache_write_input_tokens",
+                *MONEY,"usd_per_call","usd_per_episode","usd_per_success"]
     group_keys = ["scope", "group", "arm"]
     csv_file(out / CSV["summary"], group_keys + measures,
              (dict(scope=scope, group=key, arm=arm, **s) for scope, key, arm, s in groups))
@@ -524,7 +560,7 @@ def export_csv(data, out):
         for e in eps:
             for step in e["steps"]:
                 row = {**{key: e[key] for key in info}, **step}
-                for key in ("action", "requested", "delivered", "touch_N", "wire_images"):
+                for key in ("action", "requested", "delivered", "touch_N", "wire_images","taxels","pose","sensor_times","views"):
                     row[key] = compact(row[key]) if row[key] is not None else None
                 for key in ("frame", "thermal", "audio"):
                     if (row[key] or "").startswith("data:"):
@@ -533,7 +569,8 @@ def export_csv(data, out):
     columns = ["step", "time_s", "simulation_before_s", "action", "requested", "delivered",
                "touch_N", "temperature_C", "thermal_time_s", "had_error", "tilt_hint", "tilt_hint_deg",
                "next_tilt_match","next_pose_match","restored", "frame_source",
-               "frame", "thermal", "audio", "wall_s", *TOKENS, "reasoning_tokens", "block_turn","wire_sha256","wire_images"]
+               "frame", "thermal", "audio", "wall_s", *TOKENS, "reasoning_tokens", "cache_write_input_tokens",
+               *MONEY,"block_turn","wire_sha256","wire_images","views","taxels","pose","sensor_times"]
     csv_file(out / CSV["steps"], info + columns, step_rows())
 
 
@@ -542,9 +579,16 @@ def export(args):
     controls = public_controls(args.controls)
     tasks = task_gallery(args, assets, controls)
     episodes, errors = live_episodes(args, assets)
-    data = dict(version=1, **PROFILE, target=args.per_task * len(LEVELS) * len(ARMS),
+    coords=[]
+    if episodes:
+        e=episodes[0]
+        policy=next(root/e["scene"]/e["arm"]/"policy.txt" for root in args.live if (root/e["scene"]/e["arm"]/"policy.txt").exists())
+        calibration=json.loads(policy.read_text(encoding="utf8").split("Common instrument calibration (JSON)\n",1)[1].splitlines()[0])
+        coords=[vec(p,3) for p in calibration["taxel_xyz_mm_in_force_array_order"]]
+        if len(coords)!=77 or None in coords:raise ValueError("Unexpected pad calibration")
+    data = dict(version=2, taxel_xyz_mm=coords, **PROFILE, target=args.per_task * len(LEVELS) * len(ARMS),
                 completed=len(episodes), split=args.split, arms=ARMS, tasks=tasks, controls=controls,
-                summary=summarize(episodes), episodes=episodes, csv=CSV, infrastructure_errors=errors)
+                summary=summarize(episodes), episodes=episodes, csv=CSV, pricing=PRICING, infrastructure_errors=errors)
     export_csv(data, args.out)
     # JSON, not output from the agent. No prompts, tool output, authentication or host paths.
     payload = "window.FIVE_STUDY=" + compact(data).replace("<", "\\u003c") + ";\n"

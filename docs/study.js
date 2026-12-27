@@ -20,6 +20,7 @@
     return op;
   }
   const valid = Number.isFinite;
+  const usd=(v,d=3)=>valid(v)?"$"+v.toFixed(d):"—";
   const num = (n, max=0) => valid(n) ? n.toLocaleString("ko-KR",{maximumFractionDigits:max}) : "—";
   const pct = n => valid(n) ? num(n*100,1)+"%" : "—";
   const two = i => String(i).padStart(2, "0");
@@ -213,6 +214,7 @@
     movie.load();
     changeView(hasMovie);
     display(index,remember);
+    ledger();
     renderChecks();
   }
   function changeView(video){
@@ -244,6 +246,7 @@
     step=Math.max(0,Math.min(steps.length-1,Number.isInteger(n)?n:0));
     if(seek)seekVideo();
     const s=steps[step]||{};
+    sensorPanel(s);
     const act=s.action||{};
     const name=actions[act.skill]||act.skill||"명령 없음";
     $("action").textContent=steps.length?name+(s.tilt_hint?" · 도달 불가, "+field(s.tilt_hint_deg,"°")+" 제시":s.had_error?" · 실행 오류":"")+(s.frame_source?" · "+(camera[s.frame_source]||s.frame_source):""):"재생 기록 없음";
@@ -269,7 +272,7 @@
     if(valid(s.thermal_time_s))$("touch-note").append(" 열화상 시각 "+num(s.thermal_time_s,3)+"초.");
     $("step-readout").replaceChildren();
     if(record && step>0){
-      for(const [k,v] of [["입력",num(s.input_tokens)],["캐시 입력",num(s.cached_input_tokens)],["출력",num(s.output_tokens)],["캐시 비율",pct(s.cache_fraction)],["모델",field(s.wall_s,"초",2)]]){
+      for(const [k,v] of [["입력",num(s.input_tokens)],["캐시 입력",num(s.cached_input_tokens)],["출력",num(s.output_tokens)],["캐시 비율",pct(s.cache_fraction)],["모델",field(s.wall_s,"초",2)],["환산",usd(s.usd_equivalent,4)]]){
         const tag=el("span",k+" ");tag.append(el("b",v));$("step-readout").append(tag);
       }
     }
@@ -424,6 +427,7 @@
       const item=el("span");item.append(el("i",null,key),l);legend.append(item);
     }
     tokens.append(legend);grid.append(success,tokens);results.append(grid);
+    results.append(prices(group));
     const errors=card("명령을 고쳐서 성공했나?","각 비율의 분모는 해당 방식에서 완료한 에피소드 수입니다. 오류는 명령 거부나 응답 형식 오류로 한정합니다. 도달하기 어려운 자세에는 시뮬레이터가 대체 각도를 알려주기도 합니다.");
     errors.append(table(["방식","완료","오류 기록 없이 성공","오류 후 성공","실패·시간 초과","대체 각도 제시 / 오류 호출"],
       arms.map(a=>{
@@ -488,6 +492,255 @@
       a.append(svg,title+" CSV");$("downloads").append(a);$("downloads").hidden=false;
     }
   }
+  function linkTo(e,title,n=0){
+    const a=el("a",title);a.href="?case="+encodeURIComponent(e.id)+"&step="+n+"#explore";return a;
+  }
+  function subheading(box,title,note){
+    box.append(el("h3",title),el("p",note,"note"));
+  }
+  function sensorPanel(s){
+    $("observatory").hidden=!record;
+    if(!record)return;
+    $("observed-at").textContent=(step?"판단 "+step+" 직후":"첫 관측")+" · "+field(s.time_s,"초",3);
+    const images=$("views"),pads=$("pad-grid");
+    images.replaceChildren();pads.replaceChildren();
+    const sources={...s.views,thermal:s.thermal,audio:s.audio};
+    for(const [k,src] of Object.entries(sources)){
+      if(!safePath(src))continue;
+      const fig=el("figure"),a=el("a"),img=el("img");
+      img.alt=({thermal:"열화상",audio:"소리 그림"}[k]||camera[k]||k);
+      img.loading="lazy";img.src=src;a.href=src;a.target="_blank";a.rel="noopener";
+      a.append(img);fig.append(a,el("figcaption",img.alt+" · "+field(s.sensor_times?.[k],"초",3)));
+      images.append(fig);
+    }
+    if(!images.childElementCount)images.append(el("p","이 단계에는 카메라·열화상·소리 그림이 전달되지 않았습니다.","note"));
+    if(s.taxels&&data.taxel_xyz_mm){
+      const coords=data.taxel_xyz_mm,axis=j=>coords.map(p=>p[j]),lo=j=>Math.min(...axis(j)),hi=j=>Math.max(...axis(j));
+      const x0=lo(0),x1=hi(0),y0=lo(1),y1=hi(1);
+      for(const [side,rows] of s.taxels.entries()){
+        const points=new Map(rows.map(([i,...v])=>[i,v])),box=el("div",null,"pad-side");
+        const chart=document.createElementNS("http://www.w3.org/2000/svg","svg");
+        const left=side===0?"왼쪽":"오른쪽";
+        chart.setAttribute("viewBox","0 0 210 135");chart.setAttribute("role","img");chart.setAttribute("aria-label",left+" 패드 77점");
+        const info=el("div");info.append(el("b",left+" 패드 · "+field(s.touch_N?.[side],"N",3)),el("p","77개 지점의 수직 힘. 색이 짙을수록 강합니다.","note"));
+        const read=el("p",null,"pad-value");info.append(read);
+        function show(i,v){read.textContent=(i+1)+"번 · Fx, Fy, Fz (N)  "+v.map(x=>num(x,4)).join(" / ")}
+        let best=0;
+        coords.forEach(([x,y],i)=>{
+          const v=points.get(i)||[0,0,0];
+          if(v[2]>(points.get(best)?.[2]||0))best=i;
+          const dot=document.createElementNS(chart.namespaceURI,"circle");
+          dot.setAttribute("cx",10+190*(y-y0)/(y1-y0));dot.setAttribute("cy",125-115*(x-x0)/(x1-x0));dot.setAttribute("r",6.6);
+          dot.setAttribute("fill",v[2]>0?"hsl(168 66% "+(84-59*Math.min(1,Math.sqrt(v[2]/.6)))+"%)":"#e0e9e9");
+          dot.onpointerenter=dot.onclick=()=>show(i,v);chart.append(dot);
+        });
+        show(best,points.get(best)||[0,0,0]);box.append(chart,info);pads.append(box);
+      }
+    }else pads.append(el("p","이 단계에 전달된 촉각 표본이 없습니다.","note"));
+    const p=s.pose||{},state=[];
+    if(p.ee_m)state.push("그리퍼 중심 "+p.ee_m.map(t=>num(t*1000,2)).join(", ")+" mm");
+    for(const [name,key,unit] of [["간격","gripper_gap_mm","mm"],["기울기","tilt_deg","°"],["회전","roll_deg","°"]]){
+      if(valid(p[key]))state.push(name+" "+field(p[key],unit));
+    }
+    $("pose-info").textContent=state.join("  ·  ")+(s.had_error?"  ·  명령 거부 시 이전 관측이 남을 수 있습니다. 각 센서 시각을 확인하세요.":"");
+  }
+  function ledger(){
+    const box=$("call-ledger");
+    $("step-table").hidden=!record;box.replaceChildren();
+    if(!record)return;
+    box.append(el("p","번호를 누르면 해당 명령의 결과와 센서가 표시됩니다. 환산액은 API 표준 단가 기준입니다.","note"));
+    const dataRows=steps.slice(1).map(s=>{
+      const b=button(String(s.step),()=>{stop();display(s.step);$("player").scrollIntoView({block:"start"})});
+      const act=s.action||{},count=act.keyposes?.length;
+      return [b,(actions[act.skill]||act.skill)+(count?" × "+count:"")+(s.had_error?" · 거부":""),field(s.time_s,"초",2),s.delivered.map(k=>sensors[k]).join(" · ")||"—",num(s.input_tokens),num(s.cached_input_tokens),num(s.output_tokens),field(s.wall_s,"초",1),usd(s.usd_equivalent,4)];
+    });
+    box.append(table(["호출","지시","가상 시각","반환 센서","입력","캐시","출력","응답 대기","환산액"],dataRows));
+  }
+  function prices(group){
+    const c=card("API 단가로 환산하면 얼마일까?","선택한 범위에서 성공·실패의 토큰을 합산합니다. 성공당 환산액은 이 합계 금액을 성공 횟수로 나눈 값입니다. ChatGPT 구독으로 실행했으며 실제 API 청구액과 다릅니다.");
+    c.id="cost";
+    const sum=k=>group.reduce((n,s)=>n+(s[k]||0),0),total=sum("usd_equivalent");
+    const highlights=el("div",null,"cost-strip");
+    for(const [title,amount] of [["총 환산액",usd(total,3)],["성공당",usd(total/sum("successes"),3)],["캐시 할인 미적용",usd(sum("usd_without_cache"),3)],["캐시 반영 차액",usd(sum("usd_without_cache")-total,3)]]){
+      const metric=el("div");metric.append(el("small",title),el("b",amount));highlights.append(metric);
+    }
+    c.append(highlights,table(["방식","성공 / 완료","일반 입력","캐시 입력","출력","총 환산액","실행당","성공당","호출당"],
+      group.map((v,i)=>v.episodes?[label(arms[i]),v.successes+" / "+v.episodes,...["usd_input","usd_cached","usd_output","usd_equivalent","usd_per_episode","usd_per_success","usd_per_call"].map(k=>usd(v[k],k==="usd_per_call"?4:3))]:[label(arms[i]),...Array(8).fill("—")])));
+    const rule=el("p","100만 토큰당 일반 입력 $8 · 캐시 읽기 $0.40 · 출력 $40. 추론은 출력에 포함합니다. 캐시 쓰기 토큰은 0개입니다. ","note");
+    const a=el("a","GPT-6.3 Astra 표준 요금표");a.href="https://developers.openai.com/api/docs/models/gpt-6.3-astra";rule.append(a);c.append(rule);return c;
+  }
+  function summaryLinks(){
+    const all=summary.all;
+    for(const [h,v,n,k] of [
+      ["완료한 실험",num(all.successes)+" / "+num(all.episodes)+" 성공","오류 기록 없이 "+num(all.clean_successes)+"회 · 오류 후 "+num(all.recovered_successes)+"회","study"],
+      ["API 단가 환산",usd(all.usd_equivalent,2),"성공당 "+usd(all.usd_per_success,3)+" · 구독 사용량 기준","cost"],
+      ["입력 캐시 비율",pct(all.cache_fraction),num(all.calls)+"회 판단 · "+num(all.total_tokens)+"토큰","paired-scenes"]]){
+      const a=el("a");a.href="#"+k;a.append(el("small",h),el("b",v),el("span",n+" ↗"));$("findings").append(a);
+    }
+  }
+  function syncPanel(){
+    const select=$("which-scene"),box=$("five-clips"),seek=$("sync-seek"),play=$("sync-play"),speed=$("sync-speed");
+    const groups=new Map();
+    for(const e of episodes){
+      if(!groups.has(e.scene))groups.set(e.scene,[]);
+      groups.get(e.scene).push(e);
+    }
+    const titles=new Map();
+    for(const [id,group] of groups){
+      if(group.length!==5||group.some(e=>!safePath(e.film)))continue;
+      const e=group[0],branch=e.task==="window"?(e.hot?"가열":"비가열"):e.task==="plug"?(e.manual_lock?"한 번":"두 번"):"";
+      const name=tasks.find(t=>t[0]===e.task)[1]+" "+two(e.index+1)+(branch?" · "+branch:"");
+      select.append(option(id,name));titles.set(id,name);
+    }
+    if(!titles.size)return;
+    $("compare").hidden=false;
+    let videos=[],elapsed=0,running=false,raf=0,last=0,limit=0;
+    function pauseAll(){
+      running=false;cancelAnimationFrame(raf);videos.forEach(v=>v.pause());play.textContent="함께 재생";
+    }
+    function show(t,jump=false){
+      elapsed=Math.min(limit,Math.max(0,t));seek.value=elapsed;
+      $("sync-time").textContent=elapsed.toFixed(1)+" / "+limit.toFixed(1)+"초";
+      for(const v of videos){
+        if(!v.readyState)continue;
+        const end=Math.max(0,v.duration-.03),pos=Math.min(end,elapsed);
+        if(jump||Math.abs(v.currentTime-pos)>.21)v.currentTime=pos;
+        if(elapsed>=end)v.pause();
+      }
+    }
+    function tick(now){
+      if(!running)return;
+      const waiting=videos.some(v=>!v.ended&&v.currentTime+.08<v.duration&&v.readyState<2);
+      if(!waiting)show(elapsed+(now-last)/1000*Number(speed.value));
+      last=now;
+      if(elapsed>=limit){pauseAll();show(limit,true)}else raf=requestAnimationFrame(tick);
+    }
+    function choose(id){
+      pauseAll();select.value=id;box.replaceChildren();videos=[];limit=0;play.disabled=true;
+      $("compare-note").textContent="가상 시간에 맞춰 소리 없이 재생합니다. 먼저 끝난 영상은 마지막 화면에 멈춥니다. 방식 이름을 누르면 센서와 소리로 이동합니다.";
+      for(const e of groups.get(id)){
+        const v=el("video"),item=el("div"),a=linkTo(e,label(e.arm)+" · "+(e.success?"성공":"실패")+" ↗");
+        v.muted=true;v.playsInline=true;v.preload="metadata";v.setAttribute("aria-label",titles.get(id)+" "+label(e.arm));
+        v.onloadedmetadata=()=>{
+          if(!videos.includes(v))return;
+          limit=Math.max(limit,v.duration);seek.max=limit;
+          play.disabled=videos.some(z=>!z.readyState);
+          show(elapsed,true);
+        };
+        v.onerror=()=>{if(videos.includes(v))$("compare-note").textContent="영상을 불러오지 못했습니다. 방식 이름을 눌러 개별 기록을 열어 보세요."};
+        v.src=e.film;
+        item.append(a,v,el("span",num(e.calls)+"회 · "+usd(e.usd_equivalent,3)),el("small",num(e.total_tokens)+" 토큰 · "+field(e.simulation_s,"초",2)));
+        box.append(item);videos.push(v);
+      }
+      show(0,true);seek.max=Math.max(...groups.get(id).map(e=>e.simulation_s));
+      const shared=el("a"," 이 장면 공유 ↗");shared.href="?compare="+id+"#compare";$("compare-note").append(shared);
+    }
+    select.onchange=()=>choose(select.value);
+    play.onclick=async()=>{
+      if(running){pauseAll();return}
+      stop();clips.forEach(c=>c.pause());
+      if(elapsed>=limit-.03)show(0,true);
+      running=true;play.textContent="일시 정지";
+      try{
+        await Promise.all(videos.map(v=>{
+          v.playbackRate=Number(speed.value);
+          if(elapsed<v.duration-.03)return v.play();
+        }));
+        if(running){last=performance.now();raf=requestAnimationFrame(tick)}
+      }catch{pauseAll();$("compare-note").textContent="재생을 시작하지 못했습니다. 함께 재생을 다시 누르거나 방식 이름으로 개별 영상을 여세요."}
+    };
+    $("sync-home").onclick=()=>{pauseAll();show(0,true)};
+    seek.oninput=()=>{pauseAll();show(Number(seek.value),true)};
+    speed.onchange=()=>videos.forEach(v=>v.playbackRate=Number(speed.value));
+    $("film").addEventListener("play",pauseAll);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)pauseAll()});
+    const requested=params.get("compare")||deepLink?.scene;
+    choose(titles.has(requested)?requested:select.options[0].value);
+    const chart=$("paired-scenes"),measure=el("select"),wrap=el("div",null,"scene-grid");
+    subheading(chart,"50개 장면의 호출과 비용","같은 번호의 열은 같은 배치입니다. 진한 칸일수록 값이 크며, 테두리가 붉은 칸은 실패입니다. 숫자를 누르면 해당 장면의 다섯 영상을 비교합니다.");
+    measure.setAttribute("aria-label","장면별 비교 지표");
+    measure.append(option("calls","호출 수"),option("usd_equivalent","표준 환산액 · 달러"),option("total_tokens","총토큰"),option("cache_fraction","캐시 비율"),option("simulation_s","가상 시간 · 초"));
+    chart.append(measure,wrap);
+    function paint(){
+      const key=measure.value,max=Math.max(...episodes.map(e=>e[key]||0));
+      wrap.replaceChildren();
+      for(const t of tasks){
+        const rows=episodes.filter(e=>e.task===t[0]);if(!rows.length)continue;
+        const grid=el("div",null,"scene-rows");
+        grid.append(el("b","방식"));for(let i=1;i<=10;i++)grid.append(el("span",two(i)));
+        for(const a of arms){
+          grid.append(el("b",label(a)));
+          for(const e of rows.filter(e=>e.arm===a)){
+            const v=e[key],f=key==="calls"?num(v):key==="usd_equivalent"?usd(v,3):key==="cache_fraction"?pct(v):num(v,1);
+            const b=button(f,()=>{choose(e.scene);$("compare").scrollIntoView({block:"start"})});
+            const scale=max?v/max:0;
+            b.style.background="hsl(166 44% "+(96-71*scale)+"%)";b.style.color=scale>.62?"white":"#072b27";
+            if(!e.success)b.classList.add("miss");
+            b.title=titles.get(e.scene)+" · "+label(a)+" · "+f+(e.success?" · 성공":" · 실패");
+            b.setAttribute("aria-label",b.title);grid.append(b);
+          }
+        }
+        wrap.append(el("h4",t[1]),grid);
+      }
+    }
+    measure.onchange=paint;paint();
+  }
+  function observations(){
+    const flow=$("ef-flow"),signals=$("signals"),feedback=$("feedback");
+    const by=(k,a)=>episodes.filter(e=>e.task===k&&e.arm===a);
+    const median=v=>{const sorted=v.filter(valid).sort((a,b)=>a-b);const n=sorted.length;return n?(sorted[Math.floor((n-1)/2)]+sorted[Math.floor(n/2)])/2:null};
+    $("analysis").hidden=false;
+    subheading(flow,"E와 F는 언제 다시 판단할까?","배터리 01에서 두 방식은 모두 뜨거운 배터리를 트레이 안에 세웠습니다. E는 내려놓은 직후 상황을 확인했고, F는 내려놓고 그리퍼를 여는 동작을 묶었습니다.");
+    const paths=el("div",null,"branches");
+    for(const [a,moves] of [["E",[[18,"내리기"],[19,"그리퍼 열기"]]],["F",[[14,"내린 뒤 그리퍼 열기"]]]]){
+      const e=by("battery",a).find(e=>e.index===0),p=el("div");
+      p.append(el("b",a+" · 장면 전체 "+e.calls+"회 / "+usd(e.usd_equivalent,3)));
+      for(const [n,name] of moves){
+        const s=e.steps[n];p.append(linkTo(e,n+"번째 · "+name+" ↗",n),el("small","관측  "+s.delivered.map(k=>sensors[k]).join(" · ")));
+      }
+      paths.append(p);
+    }
+    flow.append(paths,el("p","50개 장면에서 뒤의 방식이 앞의 방식보다 적게 쓴 장면 수와 전체 변화입니다. 실패한 실행도 포함합니다.","note"));
+    flow.append(table(["비교","호출 감소","총호출 변화","토큰 감소","총토큰 변화","환산액 감소","총 환산액 변화"],[["A","AP"],["E","F"]].map(([a,b])=>{
+      const base=episodes.filter(e=>e.arm===a),other=new Map(episodes.filter(e=>e.arm===b).map(e=>[e.scene,e]));
+      return [label(a)+" → "+label(b),...["calls","total_tokens","usd_equivalent"].flatMap(k=>{
+        const delta=summary.arms[b][k]-summary.arms[a][k];
+        return [base.filter(e=>other.get(e.scene)[k]<e[k]).length+" / "+base.length,(delta<0?"−":"+")+(k==="usd_equivalent"?usd(Math.abs(delta),3):num(Math.abs(delta)))];
+      })];
+    })));
+    subheading(signals,"34°C를 넘긴 뒤 언제 담갔을까?","가열 5개 배치에서 기준 온도에 도달한 순간부터 첫 침지까지의 가상 시간과 최장 연속 침지의 중앙값입니다. 비가열은 끝까지 담그지 않아야 성공합니다.");
+    const score=rows=>rows.filter(e=>e.success).length+" / "+rows.length;
+    signals.append(table(["방식","가열 성공","비가열 성공","34°C 도달 → 침지","연속 침지","최초 침지 온도"],arms.map(a=>{
+      const rows=by("window",a),hot=rows.filter(e=>e.hot),m=hot.map(e=>e.metrics);
+      return [label(a),score(hot),score(rows.filter(e=>!e.hot)),field(median(m.map(v=>valid(v.first_entry_s)&&valid(v.crossing_s)?v.first_entry_s-v.crossing_s:null)),"초",3),field(median(m.map(v=>v.longest_dip_s)),"초",3),field(median(m.map(v=>v.first_entry_C)),"°C",1)];
+    })));
+    const sub=el("div",null,"sub-study");signals.append(sub);
+    subheading(sub,"플러그가 실패한 순간은 체결음 전이었을까?","한 번이면 더 조이고 두 번이면 손을 놓습니다. 두 번의 실패 모두 체결음 발생 전 48회 호출 한도에 도달했습니다. 소리 관측에 성공한 것만으로 모델이 소리에 의존했다고 단정할 수 없습니다.");
+    sub.append(table(["방식","한 번 · 수동","두 번 · 자동","소리 수신","최종 깊이 중앙값","실패 장면"],arms.map(a=>{
+      const rows=by("plug",a),fail=rows.find(e=>!e.success);
+      return [label(a),score(rows.filter(e=>e.manual_lock)),score(rows.filter(e=>!e.manual_lock)),rows.filter(e=>valid(e.metrics.audio_received_s)).length+" / "+rows.length,field(median(rows.filter(e=>e.success).map(e=>e.metrics.depth_below_rim_mm)),"mm",3),fail?linkTo(fail,two(fail.index+1)+" · "+(fail.metrics.lift_mm>0?"삽입 전":"들기 전")+" ↗"):"—"];
+    })));
+    const placement=el("div",null,"sub-study");signals.append(placement);
+    subheading(placement,"배터리·캔·밸브는 목표에 얼마나 가까웠나?","성공한 실행만 모아 중앙값을 계산했습니다. 캔은 가장 큰 중심 오차도 표시합니다. 밸브의 물리적 회전 한계는 50°입니다.");
+    placement.append(table(["방식","배터리 상승","캔 중심 오차","캔 최대 오차","밸브 회전","버튼 동시 누름"],arms.map(a=>{
+      const values=(k,key)=>by(k,a).filter(e=>e.success).map(e=>e.metrics[key]).filter(valid);
+      const can=values("view","center_error_mm");
+      return [label(a),field(median(values("battery","bilateral_lift_mm")),"mm",2),field(median(can),"mm",2),field(Math.max(...can),"mm",2),field(median(values("valve","turn_final_deg")),"°",2),field(median(values("valve","hold_s")),"초",3)];
+    })));
+    subheading(feedback,"동작이 거부되면 새 관측도 왔을까?","오류가 기록된 호출에서 센서 묶음이 남아 있는지, 표본 시각이 명령 시작 시각보다 늦은지 따로 확인했습니다. 새 관측 없이도 도달 가능한 각도를 안내받을 수 있습니다.");
+    feedback.append(table(["방식","오류 호출","센서 포함","새 표본 포함","대체 각도 안내","다음 명령 각도 일치"],arms.map(a=>{
+      const rows=episodes.filter(e=>e.arm===a).flatMap(e=>e.steps.filter(s=>s.step&&s.had_error));
+      return [label(a),rows.length,rows.filter(s=>s.delivered.length).length,rows.filter(s=>valid(s.simulation_before_s)&&Object.values(s.sensor_times||{}).some(t=>valid(t)&&t>s.simulation_before_s+.00001)).length,summary.arms[a].tilt_hint_calls,summary.arms[a].next_tilt_matches];
+    })));
+    const requests=el("div",null,"sub-study");feedback.append(requests);
+    subheading(requests,"센서 하나만 별도로 요청한 호출","해당 센서를 단독 요청한 호출의 평균입니다. 입력에는 명령 이력과 앞선 관측도 들어가므로 센서 하나의 순수한 추가 비용으로 해석할 수 없습니다.");
+    const calls=episodes.flatMap(e=>e.steps.slice(1));
+    requests.append(table(["센서","단독 요청","평균 입력","평균 캐시 입력","응답 대기 중앙값","평균 환산액"],Object.entries(sensors).map(([k,t])=>{
+      const rows=calls.filter(s=>s.action.skill===k),avg=field=>rows.reduce((n,s)=>n+s[field],0)/rows.length;
+      return [t,num(rows.length),num(avg("input_tokens")),num(avg("cached_input_tokens")),field(median(rows.map(s=>s.wall_s)),"초",2),usd(avg("usd_equivalent"),4)];
+    })));
+  }
+  if(live){summaryLinks();syncPanel();if(complete===250&&target===250)observations()}
   createTasks();
   chooseRecord(Number(params.get("step")),false);
   renderResults();

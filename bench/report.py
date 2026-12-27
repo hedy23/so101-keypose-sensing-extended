@@ -2,6 +2,8 @@
 from pathlib import Path
 from collections import Counter,defaultdict
 from statistics import median
+from decimal import Decimal
+from comparison import paired_text
 import argparse,csv,json,hashlib,wave,re
 from export_study import ARMS, LEVELS, write_atomic, stats, compact
 from scenes import schedule
@@ -19,6 +21,28 @@ def label(a):return "A′" if a=="AP" else a
 def score(s):return f"{s['successes']}/{s['episodes']}" if s["episodes"] else "—"
 def read(f):return json.loads(f.read_bytes())
 def write(path,text): write_atomic(path,text.encode("utf-8"))
+
+def dollars(summary):
+    total=summary["all"]
+    rows=summary["arms"]
+    low=min(ARMS,key=lambda a:rows[a]["usd_per_success"])
+    saving=1-rows[low]["usd_per_success"]/rows["A"]["usd_per_success"]
+    text=f"""## API 단가로 환산하면 얼마일까?
+
+250회 합계는 **${total['usd_equivalent']:.2f}**, 성공 1건당 평균은 **${total['usd_per_success']:.3f}**이다. **{label(low)}**의 성공당 환산액은 **${rows[low]['usd_per_success']:.3f}**로 A보다 {saving:.2%} 낮았다. ChatGPT 구독으로 실행했으며 아래 금액은 사용량을 비교하기 위한 추정치다. 실제 구독 결제액과 추가 청구액은 측정하지 않았다.
+
+| 방식 | 성공 | 일반 입력 | 캐시 입력 | 출력 | 총 환산액 | 실행당 | 성공당 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+"""
+    for name,row in [(label(a),rows[a]) for a in ARMS]+[("전체",total)]:
+        text+=f"| {name} | {score(row)} | "+" | ".join(f"${row[k]:.3f}" for k in ("usd_input","usd_cached","usd_output","usd_equivalent","usd_per_episode","usd_per_success"))+" |\n"
+    text+=f"""
+같은 입력을 전부 일반 입력으로 계산한 금액은 ${total['usd_without_cache']:.2f}이다. 캐시를 반영하면 환산액이 ${total['usd_without_cache']-total['usd_equivalent']:.2f} 낮아진다. 100만 토큰당 일반 입력 8달러, 캐시 읽기 0.40달러, 출력 40달러를 적용했다. [GPT-6.3 Astra 표준 요금표](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+
+F는 E보다 총토큰을 {fmt(rows['E']['total_tokens']-rows['F']['total_tokens'])}개 적게 썼지만 단가가 높은 출력 토큰은 {fmt(rows['F']['output_tokens']-rows['E']['output_tokens'])}개 더 썼다. 그 결과 총 환산액은 F가 E보다 ${rows['F']['usd_equivalent']-rows['E']['usd_equivalent']:.3f} 높았다. 실패도 비용에 포함하고 추론 토큰은 한 번만 셌다. [계산 방법](METHODS.md) · [과제별 환산액]({PAGE}#cost)
+
+"""
+    return text
 
 def physics(episodes):
     rows=[
@@ -91,8 +115,18 @@ def check(data,root):
     assert sum(x["restored"]=="True" for x in rows)==summary["restored_calls"]
     assert summary["successes"]==summary["clean_successes"]+summary["recovered_successes"]
     assert sum(int(x["total_tokens"]) for x in rows)==(summary["total_tokens"] or 0)
+    assert all(int(x["cache_write_input_tokens"])==0 and int(x["input_tokens"])<=272000 for x in rows)
+    expected=(Decimal(summary["uncached_input_tokens"])*8+Decimal(summary["cached_input_tokens"])*Decimal("0.40")+Decimal(summary["output_tokens"])*40)/1000000
+    assert expected==sum(Decimal(x["usd_equivalent"]) for x in rows)==Decimal(str(summary["usd_equivalent"]))
+    assert expected==sum(Decimal(str(e["usd_equivalent"])) for e in data["episodes"])
     for x in [*data["tasks"],*data["episodes"]]:
         for s in x["steps"]:
+            for frame in s.get("views",{}).values():
+                assert (DOCS/frame).parent==DOCS/"assets" and (DOCS/frame).is_file()
+            if s.get("taxels") is not None:
+                for j,pad in enumerate(s["taxels"]):
+                    assert all(0<=point[0]<77 and len(point)==4 for point in pad)
+                    assert abs(sum(point[3] for point in pad)-s["touch_N"][j])<1.e-4
             for k in ("frame","thermal","audio"):
                 if s.get(k):
                     p=DOCS/s[k]
@@ -116,9 +150,11 @@ def report(root,stage):
     status="완료" if done==250 else ("중간 결과 · 실행 중지" if stage=="paused" else "중간 결과")
     if done==250:
         assert pair==50 and all(s["episodes"]==50 for s in summary["arms"].values())
-    text=f"""# SO-101 · 온도와 촉각, 소리로 움직이는 로봇
+    text=f"""# Sensor Skillbook · Thermal & Touch
 
-**{status} · {done}/250회**　[시뮬레이션과 그래프]({PAGE}) · [실측표]({PAGE}#study) · [플러그 체결음 두 종류 듣기]({PAGE}?task=plug#explore) · [재현 방법](METHODS.md)
+*SO-ARM101 / MuJoCo · GPT-6.3 Astra Ultra · 2026.12.27–28*
+
+**{status} · {done}/250회**　[통합 실험 페이지]({PAGE}) · [250개 영상과 모델 관측]({PAGE}#explore) · [장면별 그래프]({PAGE}#paired-scenes) · [달러 환산]({PAGE}#cost) · [플러그 체결음]({PAGE}?task=plug#explore) · [재현 방법](METHODS.md)
 
 로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [이전 연구](https://github.com/hedy23/so101-keypose-sensing)와 별도로 새로 실행했다.
 
@@ -139,6 +175,9 @@ def report(root,stage):
     if films:
         pick=next((e for e in films if e["task"]=="plug" and e["success"]),films[0])
         text+=f"**[실제 명령으로 재현한 영상 {len(films)}편]({PAGE}?case={pick['id']}#explore)**　각 장면에서 연구자 시점과 모델이 받은 관측을 바꿔 볼 수 있다. 영상은 기록된 명령을 다시 실행해 시뮬레이션 시각과 물리 판정을 대조했다.\n\n"
+    if done==250:
+        text+=dollars(summary)
+        text+=paired_text(d["episodes"],summary,PAGE,DOCS/"comparison.svg")
     text+="""## 어느 과제에서 성공했나?
 
 칸마다 성공 횟수와 완료 횟수를 표시한다. 난이도는 과제를 설계할 때 예상한 수준이다. 과제 이름을 누르면 시뮬레이션과 센서 기록을 볼 수 있다.

@@ -1,6 +1,6 @@
 """Accounting for command rejection, without changing the simulator's outcome."""
 import unittest
-from export_study import live_step, stats, hint_followup
+from export_study import live_step, stats, hint_followup, equivalent
 
 
 def episode(success, errors):
@@ -15,6 +15,14 @@ def episode(success, errors):
 
 
 class Recovery(unittest.TestCase):
+    def test_usd_equivalent(self):
+        paid=equivalent(dict(input_tokens=1000000,cached_input_tokens=500000,output_tokens=100000))
+        self.assertEqual(paid["usd_equivalent"],8.2)
+        self.assertEqual(paid["usd_without_cache"],12)
+        r=stats([episode(True,[None]),episode(False,[None])])
+        self.assertEqual(r["usd_per_success"],r["usd_equivalent"])
+        self.assertEqual(r["usd_per_episode"],.0001456)
+        self.assertIsNone(stats([episode(False,[None])])["usd_per_success"])
     def test_hint_followup(self):
         call={"action":{"keyposes":[{"xyz_m":[1,2,3],"roll_deg":30}]},
               "result":{"error":"Same XYZ/roll is reachable at tilt_deg=-20. Arm stationary."}}

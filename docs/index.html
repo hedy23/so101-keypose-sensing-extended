@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0d2029">
   <meta name="description" content="SO-101 로봇의 다섯 가지 온도·촉각·청각 과제에서 센서를 요청하는 방식과 한 번에 계획하는 자세 수를 비교합니다.">
   <title>온도와 촉각, 소리로 움직이는 로봇 · SO-101</title>
-  <link rel="stylesheet" href="./style.css?v=0d52ad07eea94f">
-  <script defer src="./data.js?v=c31863d8d85a18"></script>
-  <script defer src="./study.js?v=4ec8468fcd5a66"></script>
+  <link rel="stylesheet" href="./style.css?v=68e32605e1975e">
+  <script defer src="./data.js?v=47fd9f5592d75e"></script>
+  <script defer src="./study.js?v=926ce1a72e1ec5"></script>
 </head>
 <body>
 <a href="#explore" class="skip">시뮬레이션으로 이동</a>
@@ -45,6 +45,12 @@
 <noscript><p class="wrap caution">시뮬레이션과 표를 보려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
 <main class="wrap">
   <p class="caution" role="status" id="notice" hidden></p>
+  <div id="findings" class="findings"></div>
+  <nav class="jump-links" aria-label="연구 목차">
+    <a href="#explore">영상과 센서</a><a href="#compare">다섯 영상 동시 재생</a><a href="#paired-scenes">장면별 비교</a>
+    <a href="#cost">달러 환산</a><a href="#ef-flow">E와 F</a><a href="#signals">온도·체결음</a>
+    <a href="#feedback">오류 후 관측</a><a href="#rig">장비</a><a href="#record">자료</a>
+  </nav>
   <section id="explore">
     <div class="section-title"><h2>과제별 시뮬레이션</h2><span>과제를 선택해 동작과 센서 기록을 살펴보세요.</span></div>
     <div class="tasks" id="tasks" role="group" aria-label="시뮬레이션 과제"></div>
@@ -109,13 +115,40 @@
       </section>
       <div class="physics" id="physics" hidden></div>
       <p class="player-note" id="player-note"></p>
+      <div id="observatory" class="observatory" hidden>
+        <div class="section-title"><h3>이 단계에서 받은 센서</h3><span id="observed-at"></span></div>
+        <div id="views" class="observed-views"></div>
+        <div id="pad-grid" class="pad-grid"></div>
+        <p id="pose-info" class="note"></p>
+      </div>
+      <details id="step-table" class="checks"><summary>판단과 실행 · 전체 호출</summary><div id="call-ledger"></div></details>
     </article>
     <details id="checks" class="checks" hidden><summary id="check-title">검증용 제어기 기록</summary><div id="check-body"></div></details>
+  </section>
+  <section id="compare" hidden>
+    <div class="section-title"><h2>같은 장면, 다섯 방식</h2><label class="scope">비교 장면 <select id="which-scene"></select></label></div>
+    <div class="card">
+      <div class="sync-grid" id="five-clips"></div>
+      <div class="sync-controls">
+        <button id="sync-play" type="button">함께 재생</button><button id="sync-home" type="button">처음으로</button>
+        <input id="sync-seek" type="range" min="0" step="0.1" value="0" aria-label="다섯 영상의 공통 시각">
+        <output id="sync-time"></output>
+        <select id="sync-speed" aria-label="동시 재생 속도"><option value="0.5">0.5배</option><option value="1" selected>1배</option><option value="2">2배</option></select>
+      </div>
+      <p class="note" id="compare-note">가상 시간에 맞춰 소리 없이 재생합니다. 먼저 끝난 영상은 마지막 화면에 멈춥니다. 방식 이름을 누르면 해당 실행의 센서와 소리로 이동합니다.</p>
+    </div>
+    <div id="paired-scenes" class="card"></div>
   </section>
   <section id="study">
     <div class="section-title"><h2>다섯 방식의 본실험 결과</h2><label class="scope">집계 범위 <select id="scope"></select></label></div>
     <div id="results" aria-live="polite"></div>
     <div id="downloads" class="downloads" hidden></div>
+  </section>
+  <section id="analysis" hidden>
+    <div class="section-title"><h2>어떤 판단에서 차이가 났을까?</h2><span>같은 50개 장면에서 다섯 방식 비교</span></div>
+    <div id="ef-flow" class="card"></div>
+    <div id="signals" class="card"></div>
+    <div id="feedback" class="card"></div>
   </section>
   <section id="method">
     <div class="section-title"><h2>실험 방법</h2><a href="https://github.com/hedy23/so101-thermal-touch/tree/main/bench">실험 코드 <svg aria-hidden="true"><use href="#out"/></svg></a></div>
@@ -139,6 +172,11 @@
       <div><dt>캐시와 토큰</dt><dd>한 장면의 한 방식 안에서 최대 8회 판단까지 대화를 유지하고 새 관측만 추가합니다. 다음 세션에는 최근 5회와 센서별 마지막 표본을 전달합니다. 캐시 비율은 전체 입력 중 캐시된 토큰의 비중입니다. 총토큰은 입력과 출력의 합이며 캐시된 입력은 한 번만 셉니다.</dd></div>
       <div><dt>해석할 때</dt><dd>난이도는 설계 단계에서 붙인 예상 등급입니다. 과제별로 난이도를 하나씩 배정해 쉬운 과제 2개가 계획의 40%를 차지합니다. 난이도만의 영향을 분석하려면 같은 과제를 여러 난이도로 비교해야 합니다.</dd></div>
     </dl>
+  </section>
+  <section id="record" class="card">
+    <h2>원자료와 재현 방법</h2>
+    <nav class="jump-links" aria-label="연구 자료"><a href="./summary.csv" download>비용·시간 집계 CSV</a><a href="./episodes.csv" download>250회 판정 CSV</a><a href="./steps.csv" download>4,229회 판단 CSV</a><a href="./skills.csv" download>센서 전달 CSV</a><a href="https://github.com/hedy23/so101-thermal-touch/blob/main/METHODS.md">판정과 재현</a><a href="https://github.com/hedy23/so101-thermal-touch/blob/main/protocol.json">장면과 환경</a></nav>
+    <p class="note">같은 모델에 다섯 가지 관측·계획 방식을 적용한 시뮬레이션입니다. 이전 연구의 명령 재조합 대조 실험, 오디오 압축 실험, 실물 계측은 이번 250회에서 수행하지 않았습니다. <a href="https://hedy23.github.io/so101-keypose-sensing/">이전 연구 보기</a></p>
   </section>
 </main>
 <footer class="wrap"><a href="https://hedy23.github.io/so101-keypose-sensing/">← 기존 SO-101 연구</a><span>온도·촉각·청각 조작 연구 &nbsp; / &nbsp; MuJoCo</span><a href="https://github.com/hedy23/so101-thermal-touch">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a></footer>

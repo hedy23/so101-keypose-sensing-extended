@@ -1,6 +1,8 @@
-# SO-101 · 온도와 촉각, 소리로 움직이는 로봇
+# Sensor Skillbook · Thermal & Touch
 
-**완료 · 250/250회**　[시뮬레이션과 그래프](https://hedy23.github.io/so101-thermal-touch/) · [실측표](https://hedy23.github.io/so101-thermal-touch/#study) · [플러그 체결음 두 종류 듣기](https://hedy23.github.io/so101-thermal-touch/?task=plug#explore) · [재현 방법](METHODS.md)
+*SO-ARM101 / MuJoCo · GPT-6.3 Astra Ultra · 2026.12.27–28*
+
+**완료 · 250/250회**　[통합 실험 페이지](https://hedy23.github.io/so101-thermal-touch/) · [250개 영상과 모델 관측](https://hedy23.github.io/so101-thermal-touch/#explore) · [장면별 그래프](https://hedy23.github.io/so101-thermal-touch/#paired-scenes) · [달러 환산](https://hedy23.github.io/so101-thermal-touch/#cost) · [플러그 체결음](https://hedy23.github.io/so101-thermal-touch/?task=plug#explore) · [재현 방법](METHODS.md)
 
 로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [이전 연구](https://github.com/hedy23/so101-keypose-sensing)와 별도로 새로 실행했다.
 
@@ -11,6 +13,55 @@
 50회 모두 성공한 방식은 A, E, A′다. 그중 총토큰을 가장 적게 쓴 방식은 **E**다. 전체에서 호출 수가 가장 적은 방식은 **A′**(555회), 총토큰이 가장 적은 방식은 **F**(5,342,199토큰, 성공 49/50)다. 토큰은 실제 과금액과 다르다. 방식별 실패가 한두 건 차이인 만큼 성공률 순위를 일반화하기 어렵다.
 
 **[실제 명령으로 재현한 영상 250편](https://hedy23.github.io/so101-thermal-touch/?case=test-plug-L4-0000-A#explore)**　각 장면에서 연구자 시점과 모델이 받은 관측을 바꿔 볼 수 있다. 영상은 기록된 명령을 다시 실행해 시뮬레이션 시각과 물리 판정을 대조했다.
+
+## API 단가로 환산하면 얼마일까?
+
+250회 합계는 **$104.20**, 성공 1건당 평균은 **$0.420**이다. **E**의 성공당 환산액은 **$0.379**로 A보다 16.52% 낮았다. ChatGPT 구독으로 실행했으며 아래 금액은 사용량을 비교하기 위한 추정치다. 실제 구독 결제액과 추가 청구액은 측정하지 않았다.
+
+| 방식 | 성공 | 일반 입력 | 캐시 입력 | 출력 | 총 환산액 | 실행당 | 성공당 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A | 50/50 | $15.129 | $2.151 | $5.397 | $22.677 | $0.454 | $0.454 |
+| C | 49/50 | $9.910 | $2.116 | $8.522 | $20.548 | $0.411 | $0.419 |
+| E | 50/50 | $9.975 | $1.691 | $7.265 | $18.931 | $0.379 | $0.379 |
+| A′ | 50/50 | $14.112 | $2.083 | $6.436 | $22.630 | $0.453 | $0.453 |
+| F | 49/50 | $9.662 | $1.572 | $8.182 | $19.416 | $0.388 | $0.396 |
+| 전체 | 248/250 | $58.788 | $9.612 | $35.802 | $104.202 | $0.417 | $0.420 |
+
+같은 입력을 전부 일반 입력으로 계산한 금액은 $286.83이다. 캐시를 반영하면 환산액이 $182.63 낮아진다. 100만 토큰당 일반 입력 8달러, 캐시 읽기 0.40달러, 출력 40달러를 적용했다. [GPT-6.3 Astra 표준 요금표](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
+
+F는 E보다 총토큰을 312,979개 적게 썼지만 단가가 높은 출력 토큰은 22,916개 더 썼다. 그 결과 총 환산액은 F가 E보다 $0.485 높았다. 실패도 비용에 포함하고 추론 토큰은 한 번만 셌다. [계산 방법](METHODS.md) · [과제별 환산액](https://hedy23.github.io/so101-thermal-touch/#cost)
+
+[![장면별 평균 모델 호출 수와 성공당 API 환산액, 캐시 비율](docs/comparison.svg)](https://hedy23.github.io/so101-thermal-touch/#study)
+
+[다섯 영상 동시 재생](https://hedy23.github.io/so101-thermal-touch/#compare) · [호출 횟수별 성공률](https://hedy23.github.io/so101-thermal-touch/#calls) · [전체 장비 보기](https://hedy23.github.io/so101-thermal-touch/#rig) · [판단별 기록 내려받기](docs/steps.csv)
+
+## 같은 장면에서 동작을 묶으면 어떻게 달라질까?
+
+A와 A′는 모든 센서를 자동으로 받는다. E와 F는 동작 뒤 확인할 센서를 고른다. A′와 F는 한 번에 최대 세 자세를 지시할 수 있다. C는 센서를 하나씩 별도로 요청한다. 동작을 묶을 수 있는 방식이 같은 장면에서 호출과 토큰을 얼마나 줄였는지 비교했다.
+
+| 비교 | 호출 감소 / 동일 / 증가 | 총호출 변화 | 토큰 감소 / 동일 / 증가 | 총토큰 변화 |
+|---|---:|---:|---:|---:|
+| A → A′ | 27 / 14 / 9 | -45 (-7.5%) | 26 / 0 / 24 | -271,128 (-3.7%) |
+| E → F | 35 / 7 / 8 | -89 (-10.1%) | 36 / 0 / 14 | -312,979 (-5.5%) |
+
+### 배터리 01 · 내려놓고 손을 떼는 순간
+
+E는 [18번째 호출](https://hedy23.github.io/so101-thermal-touch/?case=test-battery-L1-0000-E&step=18#explore)에서 배터리를 트레이로 내렸다. 관측을 확인한 뒤 [19번째 호출](https://hedy23.github.io/so101-thermal-touch/?case=test-battery-L1-0000-E&step=19#explore)에서 그리퍼를 48 mm까지 벌렸다. F는 [14번째 호출](https://hedy23.github.io/so101-thermal-touch/?case=test-battery-L1-0000-F&step=14#explore)에서 두 자세를 한 번에 지시했다.
+
+~~~mermaid
+flowchart TD
+    S["고온 배터리를 트레이 위로 옮김"] --> E["E · 18번째 판단에서 내리기"]
+    S --> F["F · 14번째 판단에서 내리기와 열기 지시"]
+    E --> O["촉각과 카메라 확인"]
+    O --> G["E · 19번째 판단에서 48 mm 열기"]
+    F --> H["내린 뒤 48 mm 열기"]
+    G --> T["촉각과 카메라 확인"]
+    H --> T
+    style O fill:#ffedc9,stroke:#c38c32,color:#4a320b
+    style F fill:#d7faee,stroke:#258965,color:#104236
+~~~
+
+두 방식 모두 성공했다. 장면 전체에서 E는 22회 호출하고 143,373토큰을 썼다. F는 16회 호출하고 103,946토큰을 썼다. 두 방식의 이전 동작도 달라서 전체 차이를 이 구간만으로 설명할 수는 없다.
 
 ## 어느 과제에서 성공했나?
 
