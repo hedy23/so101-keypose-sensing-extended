@@ -2,6 +2,12 @@
 
 [실측 결과](README.md) · [시뮬레이션 탐색](https://hedy23.github.io/so101-thermal-touch/) · [장면 및 파일 해시](protocol.json)
 
+## 이전 연구와 로봇팔이 같은가?
+
+다섯 방식 모두 [원본 SO-101 모델](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/environment/so101.xml)과 `public-schematic` 그리퍼를 사용했다. [이전 연구](https://github.com/hedy23/so101-keypose-sensing)의 A′·F는 같은 공개 근사 형상, 더 이른 A·C·E는 연구실의 R4 정밀 CAD 외형을 사용했다. 이번에는 모든 방식에 같은 외형을 적용했다. 물체와 배치, 채점 규칙, 과제별 센서 처리 및 정책 모델은 달라졌다.
+
+실행 시작 시 저장한 기반 파일 82개를 점검했다. 공개 저장소에서 추적하는 75개 파일은 위 고정 버전과 일치한다. 여기에는 `so101.xml`, `kinematics.py`, `pilot_console.py`, `rig.xml`이 포함된다. 나머지는 공개 프로필 표시 파일과 [그리퍼 생성 코드](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/tools/prepare_gripper.py)가 로컬에서 만드는 STL 6개다. 여섯 부품을 메모리에서 다시 생성해서 [실행 기록](protocol.json)의 SHA-256과 일치함을 확인했다.
+
 ## 실험 단위
 
 한 에피소드는 초기화한 로봇이 과제를 시작해 성공, 실패 또는 호출 제한으로 종료할 때까지다. 모델이 한 에피소드에서 여러 차례 관측과 동작을 지시한다. 과제별 10장면을 A, C, E, A′, F에서 한 번씩 재현한다. 과제별로 각 방식이 실행 순서의 각 자리를 두 번씩 맡는다. 원본과 같은 공개 근사 그리퍼를 사용한다.
