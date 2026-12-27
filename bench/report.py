@@ -77,6 +77,13 @@ def check(data,root):
                 if e["hot"]:assert m["first_entry_C"]>=34 and m["longest_dip_s"]>=.49999
                 else:assert m.get("first_entry_s") is None
     summary=data["summary"]["all"]
+    if (DOCS/"so101-plug-overview.json").is_file():
+        overview=read(DOCS/"so101-plug-overview.json")
+        left=read(DOCS/"films/test-plug-L4-0001-A.json")
+        assert all(overview[k]==left[k] for k in ("source_sha256","frames","fps"))
+        assert overview["mp4_sha256"]==hashlib.sha256((DOCS/"so101-plug-overview.mp4").read_bytes()).hexdigest()
+        for name in ("plug","window"):
+            with Image.open(DOCS/f"so101-{name}-overview.png") as view:assert view.size==(1280,768)
     with (DOCS/"steps.csv").open(encoding="utf-8-sig",newline="") as f:rows=[x for x in csv.DictReader(f) if int(x["step"])]
     assert len(rows)==summary["calls"]
     assert sum(x["had_error"]=="True" for x in rows)==summary["error_calls"]
@@ -200,6 +207,14 @@ def report(root,stage):
             text+=f"| [{NAMES[e['task']]} {e['index']+1:02}]({PAGE}?case={e['id']}#explore) | {label(e['arm'])} | {why} | {e['calls']} | {e['error_calls']} |\n"
     text+=physics(d["episodes"])
     text+="""
+## 실험 장비
+
+| [기본 배치 · 전체 시점 영상](https://hedy23.github.io/so101-thermal-touch/so101-plug-overview.mp4) | [시험지용 배치](https://hedy23.github.io/so101-thermal-touch/#rig) |
+|---|---|
+| ![플러그와 SO-101](docs/so101-plug-overview.png) | ![컵을 내려다보는 열화상 카메라](docs/so101-window-overview.png) |
+
+외부 RGB 카메라 두 대와 손목 RGB·깊이 카메라, 열화상 카메라, 마이크, 양쪽 촉각 패드를 사용한다. 시험지 과제에만 열화상 카메라를 컵 바로 위로 옮긴다. 전체 장비를 보여주는 영상과 사진은 모델에 입력하지 않았다.
+
 ## 성공률을 해석할 때
 
 배터리 트레이와 시험지 컵의 좌표를 알려줬고 가열 조건은 10초 동안 유지된다. 밸브의 50° 지점에는 기계적 멈춤이 있다. 모델은 손목 정렬 각도, 체결음의 주파수와 간격을 안내받았다. 플러그가 정렬되면 핀과 소켓 사이에 방향별로 한쪽당 4 mm의 여유가 있다. 잘못된 자세에 대한 대체 각도 안내와 여러 번의 판단 기회도 제공했다.

@@ -238,6 +238,11 @@ footer a{font-weight:700}
   footer span{display:none}
 }
 .recovered{background:#d58927}
+.rig-views{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:20px;margin-top:20px;scroll-margin-top:70px}
+.rig-views figure{min-width:0;margin:0;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:white}
+.rig-views video,.rig-views img{display:block;width:100%;height:auto;aspect-ratio:5/3}
+.rig-views figcaption{padding:14px 18px 18px;text-align:left;color:var(--dim);font-size:14px}
+.rig-views figcaption b{display:block;color:var(--ink);font-size:16px;margin-bottom:5px}
 #calls{scroll-margin-top:75px}
 .call-threshold{display:flex;align-items:center;gap:16px;margin:18px 0;color:var(--accent)}
 .call-threshold input{min-width:0;flex:1;accent-color:var(--accent);cursor:pointer}

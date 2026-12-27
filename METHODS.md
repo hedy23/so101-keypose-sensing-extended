@@ -8,6 +8,8 @@
 
 실행 시작 시 저장한 기반 파일 82개를 점검했다. 공개 저장소에서 추적하는 75개 파일은 위 고정 버전과 일치한다. 여기에는 `so101.xml`, `kinematics.py`, `pilot_console.py`, `rig.xml`이 포함된다. 나머지는 공개 프로필 표시 파일과 [그리퍼 생성 코드](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/tools/prepare_gripper.py)가 로컬에서 만드는 STL 6개다. 여섯 부품을 메모리에서 다시 생성해서 [실행 기록](protocol.json)의 SHA-256과 일치함을 확인했다.
 
+기본 배치의 열화상 카메라 좌표는 (305, 110, 402) mm이며, [원본의 시험지 설정](https://github.com/hedy23/so101-keypose-sensing/blob/f51291420939046f540c8284bbcd9e4eadc2cb6a/environment/lab_tasks.py)에 따라 시험지만 (204, −29, 305) mm에서 컵을 내려다본다. 열화상 배열은 32 × 24다. 촉각은 각 패드 77점에서 3축 힘을 측정한다. 좌우 RGB 카메라와 앞쪽 마이크의 좌표 및 손목 센서의 장착 위치는 다섯 과제에서 같다.
+
 ## 실험 단위
 
 한 에피소드는 초기화한 로봇이 과제를 시작해 성공, 실패 또는 호출 제한으로 종료할 때까지다. 모델이 한 에피소드에서 여러 차례 관측과 동작을 지시한다. 과제별 10장면을 A, C, E, A′, F에서 한 번씩 재현한다. 과제별로 각 방식이 실행 순서의 각 자리를 두 번씩 맡는다. 원본과 같은 공개 근사 그리퍼를 사용한다.
@@ -105,6 +107,7 @@ python -X utf8 bench/report.py runs/test
 
 ~~~powershell
 python -X utf8 bench/films.py --repo "$repo" --root runs/test --out docs/films
+python -X utf8 bench/films.py --repo "$repo" --root runs/test --out docs --overview
 ~~~
 
 [원 연구](https://github.com/jhyeong687/so101-sensing-cost) · [기반 프로젝트](https://hedy23.github.io/so101-keypose-sensing/) · [Selective Attention](https://youngchae912.github.io/SelectiveAttention/) · [Meta-World](https://metaworld.farama.org/benchmark/task_descriptions/)

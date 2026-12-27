@@ -8,7 +8,7 @@ from contextlib import ExitStack
 FPS=10
 def read(p):return json.loads(p.read_bytes())
 
-def render(scene,arm,source,out,encoder):
+def render(scene,arm,source,out,encoder,overview=False):
     from adapt import open_case
     from sensors import AUDIO_HZ
     import numpy as np
@@ -23,6 +23,15 @@ def render(scene,arm,source,out,encoder):
         root=Path(tmp)
         b,book=open_case(scene,root,arm)
         stack.callback(b.camera.close)
+        resolution="640x360"
+        if overview:
+            import mujoco as mj
+            from preview_rig import render_view
+            b.model.vis.global_.offwidth=960
+            b.model.vis.global_.offheight=576
+            camera=mj.Renderer(b.model,height=576,width=960)
+            stack.callback(camera.close)
+            resolution="960x576"
         start=b.steps
         assert b.hz%FPS==0
         stride=b.hz//FPS
@@ -33,7 +42,7 @@ def render(scene,arm,source,out,encoder):
         prior=None
         rgb=None
         pipe=subprocess.Popen([encoder,"-nostdin","-loglevel","error","-f","rawvideo","-vcodec","rawvideo",
-            "-pix_fmt","rgb24","-s","640x360","-r",str(FPS),"-i","pipe:0","-c:v","libx264","-threads","2",
+            "-pix_fmt","rgb24","-s",resolution,"-r",str(FPS),"-i","pipe:0","-c:v","libx264","-threads","2",
             "-preset","veryfast","-crf","23","-tune","zerolatency","-g",str(FPS),"-pix_fmt","yuv420p",str(video)],
             stdin=subprocess.PIPE,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         def frame():
@@ -42,8 +51,12 @@ def render(scene,arm,source,out,encoder):
             state=b.data.qpos
             if prior is None or np.max(np.abs(state-prior))>1e-5:
                 prior=state.copy()
-                b.camera.rgb.update_scene(b.data,camera="rgb_scene_left",scene_option=b.camera.options)
-                rgb=b.camera.rgb.render().tobytes()
+                if overview:
+                    rgb=render_view(camera,b.data,b.camera.options,np.array([1.,-.85,.63]),
+                                    [.18,-.055,.165],[0.,0.,1.],.31).tobytes()
+                else:
+                    b.camera.rgb.update_scene(b.data,camera="rgb_scene_left",scene_option=b.camera.options)
+                    rgb=b.camera.rgb.render().tobytes()
             pipe.stdin.write(rgb)
             frames+=1
         with wave.open(str(sound),"wb") as waveout:
@@ -99,6 +112,7 @@ def main():
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--follow",action="store_true")
     p.add_argument("--limit",type=int)
+    p.add_argument("--overview",action="store_true",help="Also usable independently for the full plug rig view")
     args=p.parse_args()
     if not __debug__:raise RuntimeError("Do not disable validation")
     import imageio_ffmpeg
@@ -106,6 +120,14 @@ def main():
     setup(args.repo)
     args.out.mkdir(parents=True,exist_ok=True)
     scenes=schedule("test",10)
+    if args.overview:
+        sc=next(s for s in scenes if s.kind=="plug" and s.index==1)
+        out=args.out/"so101-plug-overview.mp4"
+        if (args.root/"STOP.json").exists():return
+        meta=render(sc,"A",args.root/sc.uid/"A",out,encoder,True)
+        out.with_suffix(".json").write_text(json.dumps(meta))
+        print(sc.uid,"A",meta)
+        return
     jobs=[(s,a,args.root/s.uid/a,args.out/f"{s.uid}-{a}.mp4") for i in range(10)
           for k in ("plug","battery","view","valve","window") for s in [[x for x in scenes if x.kind==k][i]] for a in s.order]
     failed=set()

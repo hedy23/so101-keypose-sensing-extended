@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0d2029">
   <meta name="description" content="SO-101 로봇의 다섯 가지 온도·촉각·청각 과제에서 센서를 요청하는 방식과 한 번에 계획하는 자세 수를 비교합니다.">
   <title>온도와 촉각, 소리로 움직이는 로봇 · SO-101</title>
-  <link rel="stylesheet" href="./style.css?v=8d5cebb0a3fed0">
-  <script defer src="./data.js?v=5a407964155860"></script>
+  <link rel="stylesheet" href="./style.css?v=0d52ad07eea94f">
+  <script defer src="./data.js?v=cefbbf83341226"></script>
   <script defer src="./study.js?v=4ec8468fcd5a66"></script>
 </head>
 <body>
@@ -120,7 +120,18 @@
   <section id="method">
     <div class="section-title"><h2>실험 방법</h2><a href="https://github.com/hedy23/so101-thermal-touch/tree/main/bench">실험 코드 <svg aria-hidden="true"><use href="#out"/></svg></a></div>
     <div class="methods" id="methods"></div>
+    <div id="rig" class="rig-views">
+      <figure>
+        <video controls playsinline preload="none" poster="./so101-plug-overview.png" src="./so101-plug-overview.mp4" aria-label="플러그 과제의 장비 전체 시점 영상"></video>
+        <figcaption><b>기본 배치 · 플러그 영상</b>좌우 RGB 카메라, 오른쪽 열화상 카메라와 앞쪽 마이크가 보입니다. 배터리·캔·밸브도 같은 배치입니다.</figcaption>
+      </figure>
+      <figure>
+        <a href="./so101-window-overview.png"><img loading="lazy" src="./so101-window-overview.png" alt="시험지 과제에서 열화상 카메라가 컵 위를 향한 모습"></a>
+        <figcaption><b>시험지 배치 · 시작 자세</b>열화상 카메라 헤드를 컵 바로 위에 두고 아래를 봅니다. 카메라 지지대의 밑면과 마이크 위치는 같습니다.</figcaption>
+      </figure>
+    </div>
     <dl class="notes">
+      <div><dt>SO-101 장비</dt><dd>다섯 방식이 모두 같은 공개 근사형 그리퍼를 사용합니다. 열화상은 32 × 24 픽셀입니다. 양쪽 촉각 패드는 각각 77개 지점의 3축 힘을 측정합니다. 위 전체 시점은 연구자용으로 모델에는 전달하지 않습니다.</dd></div>
       <div><dt>모델 설정</dt><dd id="model-info"></dd></div>
       <div><dt>공정한 비교</dt><dd>각 장면은 다섯 방식에서 같은 초기 상태로 시작합니다. 방식별 실행 순서는 순환합니다. 시험지 과제는 가열과 비가열 장면을 짝지어 구성합니다.</dd></div>
       <div><dt>센서와 채점</dt><dd>좌·우 외부 RGB, 손목 RGB, 깊이, 열화상, 양손 촉각, 소리까지 7개 스킬이 있습니다. 성공 여부는 실제 시뮬레이션에서 물체의 상태와 작업 결과로 판단합니다.</dd></div>
