@@ -10,7 +10,7 @@ def label(a):
 def draw(summary, dest):
     rows=summary["arms"]
     svg=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 455" width="1100" height="455" role="img">',
-         '<title>50개 장면의 방식별 평균 호출과 성공당 API 환산액</title>',
+         '<title>SO-101 Keypose Sensing — Extended Benchmarks · 50개 장면의 방식별 평균 호출과 성공당 API 환산액</title>',
          '<rect width="1100" height="455" rx="20" fill="#102831"/>',
          '<g font-family="Pretendard,Malgun Gothic,Apple SD Gothic Neo,sans-serif">']
     def t(x,y,s,size=17,c="#f6fcfb",weight=500,anchor="start"):
@@ -18,7 +18,7 @@ def draw(summary, dest):
     def rect(x,y,w,h,c,r=5):
         svg.append(f'<rect x="{x}" y="{y}" width="{w:.3f}" height="{h}" rx="{r}" fill="{c}"/>')
     mint,amber,dim="#72e6be","#ffca78","#bad0d5"
-    t(38,44,"SO-101    /    SENSOR SKILLBOOK",14,mint,700)
+    t(38,44,"SO-101 Keypose Sensing — Extended Benchmarks",14,mint,700)
     t(1060,44,"GPT-6.3 Astra   ·   Ultra    /    250 episodes",15,dim,500,"end")
     t(38,86,"같은 50개 장면에서 다섯 방식의 호출 수와 성공당 환산액",27,weight=700)
     t(38,133,"방식",16,dim)

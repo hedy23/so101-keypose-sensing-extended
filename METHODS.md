@@ -1,6 +1,10 @@
-# 실험 방법과 재현
+# SO-101 Keypose Sensing — Extended Benchmarks
 
-[실측 결과](README.md) · [시뮬레이션 탐색](https://hedy23.github.io/so101-thermal-touch/) · [장면 및 파일 해시](protocol.json)
+*Evaluating Multimodal Sensing Strategies under Thermal, Tactile, and Acoustic Conditions*
+
+## 실험 방법과 재현
+
+[실측 결과](README.md) · [시뮬레이션 탐색](https://hedy23.github.io/so101-keypose-sensing-extended/) · [장면 및 파일 해시](protocol.json)
 
 ## 이전 연구와 로봇팔이 같은가?
 
@@ -73,7 +77,7 @@ usd_without_cache = (input_tokens × 8 + output_tokens × 40) / 1,000,000
 
 [Keypose Sensing](https://github.com/hedy23/so101-keypose-sensing)의 공개 결과 80회와 이번 250회를 비교했다. 비교 단위는 관측·계획 방식별 실행 1회다. 서로 다른 과제와 장면을 사용했으므로 두 연구 사이의 변화량은 기술 통계로 제시한다. 같은 시드에 대한 짝비교는 각 연구 안에서만 가능하다.
 
-| 구분 | Keypose Sensing | Thermal & Touch |
+| 구분 | Keypose Sensing | Extended Benchmarks |
 |---|---|---|
 | 방식별 구성 | 캔과 시험지 각 6회, 스포이드와 통 각 2회 | 배터리·시험지·캔·밸브·플러그 각 10회 |
 | 실행 당시 모델 | GPT-6.2 Astra · Extra High (`xhigh`) | GPT-6.3 Astra · Ultra |
@@ -102,10 +106,10 @@ usd_without_cache = (input_tokens × 8 + output_tokens × 40) / 1,000,000
 
 ## 관측 기록과 비교 화면
 
-- [실행별 센서와 판단](https://hedy23.github.io/so101-thermal-touch/#explore)에서 해당 단계에 반환된 카메라·열화상·소리 그림을 확인한다. 사진은 표시용 WebP 사본이다. 호출을 거부할 때는 새 센서 측정 없이 과거 표본이 남을 수 있다. 반환된 센서의 표본 시각과 해당 호출 전의 시뮬레이션 시간을 비교해 구분한다.
+- [실행별 센서와 판단](https://hedy23.github.io/so101-keypose-sensing-extended/#explore)에서 해당 단계에 반환된 카메라·열화상·소리 그림을 확인한다. 사진은 표시용 WebP 사본이다. 호출을 거부할 때는 새 센서 측정 없이 과거 표본이 남을 수 있다. 반환된 센서의 표본 시각과 해당 호출 전의 시뮬레이션 시간을 비교해 구분한다.
 - 촉각은 패드별 77점의 3축 힘을 N으로 기록한다. `steps.csv`의 `taxels`에는 0부터 시작하는 지점 번호와 Fx·Fy·Fz를 기록한다. 표본이 있는 배열에서 생략한 지점은 0이며 빈 칸은 미관측이다. 웹에서는 지점 번호를 1부터 표시한다. 점 색은 수직력 0.6 N에서 포화되며 수치에는 상한을 두지 않았다.
-- [동시 재생과 장면별 비교](https://hedy23.github.io/so101-thermal-touch/#compare)는 같은 시드와 조건의 다섯 기록을 가상 시간 0초에 맞춘다. 먼저 끝난 영상은 그 자리에 멈춘다. 캔 과제의 가림은 모델이 본 장면에만 적용되므로 관측 기록을 확인한다.
-- [E·F와 A·A′ 비교](https://hedy23.github.io/so101-thermal-touch/#ef-flow)에서는 장면별로 뒤 방식에서 앞 방식의 수치를 뺀다. 토큰과 달러 변화율의 분모는 앞 방식의 전체 합계다. 단독 센서 요청 비용은 과거 대화와 관측까지 포함한 해당 호출 전체의 값이다. 이전 연구에서 별도 모델 호출로 시험한 소리 압축과 동작 재조합 대조군은 이 연구에 포함하지 않았다.
+- [동시 재생과 장면별 비교](https://hedy23.github.io/so101-keypose-sensing-extended/#compare)는 같은 시드와 조건의 다섯 기록을 가상 시간 0초에 맞춘다. 먼저 끝난 영상은 그 자리에 멈춘다. 캔 과제의 가림은 모델이 본 장면에만 적용되므로 관측 기록을 확인한다.
+- [E·F와 A·A′ 비교](https://hedy23.github.io/so101-keypose-sensing-extended/#ef-flow)에서는 장면별로 뒤 방식에서 앞 방식의 수치를 뺀다. 토큰과 달러 변화율의 분모는 앞 방식의 전체 합계다. 단독 센서 요청 비용은 과거 대화와 관측까지 포함한 해당 호출 전체의 값이다. 이전 연구에서 별도 모델 호출로 시험한 소리 압축과 동작 재조합 대조군은 이 연구에 포함하지 않았다.
 
 ## 추론과 캐시
 
@@ -146,7 +150,7 @@ python -X utf8 bench/campaign.py --repo "$repo" --out runs/test --live
 - `median_uninterrupted_elapsed_s`와 `median_uninterrupted_model_s`는 응답을 복원했거나 PC 대기 모드와 겹친 에피소드를 제외한 중앙값이다. Windows 전원 이벤트 506과 507로 대기 구간을 확인했다. 내보낼 때는 실행 폴더의 선택 파일 `.standby.json`에 각 구간의 시작과 종료를 유닉스 초 단위의 `start`, `end`로 적어 배열로 저장한다. 공개 데이터에는 구간 자체를 제외하고 겹침 여부만 `standby_overlap`으로 표시한다. `interrupted_episodes`는 두 조건 중 하나라도 해당하면 1이다.
 - 실행 폴더의 `.receipts`에는 판단별 기록을 저장한다. 같은 명령으로 복구하면 입력, 이미지, 스키마, 모델 설정 해시가 일치하는 명령만 복원한다. 정지 파일이 있는 경우 중단 원인과 잔여 한도를 확인한 뒤 재개를 결정한다.
 - 실행 중 Windows 자동 절전 방지를 요청한다. 명시적인 절전, 최대 절전이나 전원 차단 중에는 계산할 수 없다.
-- [웹 페이지](https://hedy23.github.io/so101-thermal-touch/)는 마지막으로 게시한 집계다. 로컬 모니터는 `python -X utf8 bench/monitor.py runs/test`로 연다.
+- [웹 페이지](https://hedy23.github.io/so101-keypose-sensing-extended/)는 마지막으로 게시한 집계다. 로컬 모니터는 `python -X utf8 bench/monitor.py runs/test`로 연다.
 
 캔의 원래 채점기는 고온 캔의 최종 중심과 트레이 바닥 중심의 수평 거리로 통과 여부를 검사한다. 거리 자체는 초기 결과 파일에 없으므로 `audit_can.py`에서 같은 명령을 오프라인으로 다시 재생해 mm 단위로 저장한다. 각 호출 전후 가상 시간, 들어 올린 높이와 양면 파지 시간, 판정 및 원본 기록 해시를 대조한다. `episodes.csv`의 `center_error_mm`는 캔 과제에서는 이 거리, 플러그에서는 소켓과의 정렬 오차다. 모델 호출과 성적은 추가하지 않는다.
 

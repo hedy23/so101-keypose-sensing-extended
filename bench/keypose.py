@@ -40,7 +40,7 @@ def study_rows(data):
         new = metrics(len(first), s["successes"], s["calls"], s["input_tokens"],
                       s["cached_input_tokens"], s["output_tokens"], s["reasoning_tokens"], sum(first))
         assert isclose(new["usd_per_episode"], s["usd_per_episode"], abs_tol=1e-8)
-        for name, row, other in (("keypose", old, new), ("thermal-touch", new, old)):
+        for name, row, other in (("keypose", old, new), ("keypose-sensing-extended", new, old)):
             # Keep the observed input and output counts. Swap only the cached fraction.
             discount = 7.60 * other["cache_fraction"] * row["input_tokens"] / (1_000_000 * row["episodes"])
             rows.append(dict(study=name, arm=arm, **row,
@@ -59,7 +59,7 @@ def csv_text(rows):
 
 def comparison_text(rows, page):
     earlier = {r["arm"]: r for r in rows if r["study"] == "keypose"}
-    current = {r["arm"]: r for r in rows if r["study"] == "thermal-touch"}
+    current = {r["arm"]: r for r in rows if r["study"] == "keypose-sensing-extended"}
     text = f"""## 이전 실험과 비교하면 왜 비용 순위가 바뀌었을까?
 
 [기존 실험 · SO-101 Keypose Sensing](https://github.com/hedy23/so101-keypose-sensing) · [기존 결과 페이지](https://hedy23.github.io/so101-keypose-sensing/) · [지표별 비교 그래프]({page}#previous) · [두 실험의 집계 CSV](docs/keypose-comparison.csv)

@@ -11,7 +11,7 @@ from scenes import schedule
 from PIL import Image
 
 NAMES=dict(zip(LEVELS,["고온 배터리 선별","온도 반응 시험지 침지","가려진 고온 캔 이송","고온 밸브 차단","체결음을 듣고 플러그 잠그기"]))
-PAGE="https://hedy23.github.io/so101-thermal-touch/"
+PAGE="https://hedy23.github.io/so101-keypose-sensing-extended/"
 BASE=Path(__file__).resolve().parents[1]
 DOCS=BASE/"docs"
 
@@ -151,13 +151,15 @@ def report(root,stage):
     status="완료" if done==250 else ("중간 결과 · 실행 중지" if stage=="paused" else "중간 결과")
     if done==250:
         assert pair==50 and all(s["episodes"]==50 for s in summary["arms"].values())
-    text=f"""# Sensor Skillbook · Thermal & Touch
+    text=f"""# SO-101 Keypose Sensing — Extended Benchmarks
+
+*Evaluating Multimodal Sensing Strategies under Thermal, Tactile, and Acoustic Conditions*
 
 *SO-ARM101 / MuJoCo · GPT-6.3 Astra Ultra · 2026.12.27–28*
 
 **{status} · {done}/250회**　[통합 실험 페이지]({PAGE}) · [250개 영상과 모델 관측]({PAGE}#explore) · [장면별 그래프]({PAGE}#paired-scenes) · [달러 환산]({PAGE}#cost) · [이전 실험과 비교]({PAGE}#previous) · [실험의 한계](#실험의-한계) · [플러그 체결음]({PAGE}?task=plug#explore) · [재현 방법](METHODS.md)
 
-로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [이전 연구](https://github.com/hedy23/so101-keypose-sensing)와 별도로 새로 실행했다.
+로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [SO-101 Keypose Sensing](https://github.com/hedy23/so101-keypose-sensing)의 다섯 가지 관측·계획 방식을 새로운 과제에서 평가한 후속 연구다.
 
 완료한 **{done}회 중 {all_['successes']}회 성공**했다. 모델이 판단한 횟수는 {fmt(all_['calls'])}회, 총 사용량은 {fmt(all_['total_tokens'])}토큰이다. 입력 {fmt(all_['input_tokens'])}토큰 중 {fmt(all_['cached_input_tokens'])}토큰({pct(all_['cache_fraction'])})에 캐시가 적용됐다. 각 방식으로 모두 실행한 장면은 **{pair}/50개**다.
 
@@ -213,10 +215,10 @@ def report(root,stage):
     groups.extend((name,stats([e for e in d["episodes"] if e["task"]==k])) for k,name in NAMES.items())
     for name,x in groups:
         text+=f"| {name} | {x['episodes']} | {pct(x['success_rate'])} | {x['clean_successes']} | {pct(x['clean_success_rate'])} | {x['recovered_successes']} | {x['episodes']-x['successes']} | {x['tilt_hint_calls']} / {x['error_calls']} |\n"
-    text+="""
+    text+=f"""
 방식별 행과 과제별 행은 같은 결과를 두 관점에서 집계했다. 자세한 오류 정의와 즉시 실패 조건은 [채점 방법](METHODS.md)에서 확인할 수 있다.
 
-[호출 수를 바꿔 누적 성공률 보기](https://hedy23.github.io/so101-thermal-touch/#calls) · 관측된 경로에서 몇 번째 호출까지 성공했는지 비교한다. 모델에 주어진 호출 예산은 그대로였다.
+[호출 수를 바꿔 누적 성공률 보기]({PAGE}#calls) · 관측된 경로에서 몇 번째 호출까지 성공했는지 비교한다. 모델에 주어진 호출 예산은 그대로였다.
 """
     if done==250:
         text+="\n| 방식 | 10회 이내 | 20회 이내 | 30회 이내 | 최종 성공 |\n|---|---:|---:|---:|---:|\n"
@@ -269,10 +271,10 @@ def report(root,stage):
             why="호출 한도" if e["reason"]=="call_limit" else e["reason"]
             text+=f"| [{NAMES[e['task']]} {e['index']+1:02}]({PAGE}?case={e['id']}#explore) | {label(e['arm'])} | {why} | {e['calls']} | {e['error_calls']} |\n"
     text+=physics(d["episodes"])
-    text+="""
+    text+=f"""
 ## 실험 장비
 
-| [기본 배치 · 전체 시점 영상](https://hedy23.github.io/so101-thermal-touch/so101-plug-overview.mp4) | [시험지용 배치](https://hedy23.github.io/so101-thermal-touch/#rig) |
+| [기본 배치 · 전체 시점 영상]({PAGE}so101-plug-overview.mp4) | [시험지용 배치]({PAGE}#rig) |
 |---|---|
 | ![플러그와 SO-101](docs/so101-plug-overview.png) | ![컵을 내려다보는 열화상 카메라](docs/so101-window-overview.png) |
 
@@ -324,6 +326,7 @@ A는 모든 센서를 받고 C는 따로 요청한다. E는 동작 후 받을 �
 
 개발용 정상 동작 10건, 의도한 실패 12건과 센서 전달 검사 50건은 성적에서 제외했다. 물리 시뮬레이션의 결과이며 실제 로봇에서의 성능을 보장하지 않는다.
 """
+    assert "{PAGE}" not in text
     write(BASE/"README.md",text)
     index=DOCS/"index.html"
     html=index.read_text(encoding="utf-8")

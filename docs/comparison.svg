@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 455" width="1100" height="455" role="img">
-<title>50개 장면의 방식별 평균 호출과 성공당 API 환산액</title>
+<title>SO-101 Keypose Sensing — Extended Benchmarks · 50개 장면의 방식별 평균 호출과 성공당 API 환산액</title>
 <rect width="1100" height="455" rx="20" fill="#102831"/>
 <g font-family="Pretendard,Malgun Gothic,Apple SD Gothic Neo,sans-serif">
-<text x="38" y="44" fill="#72e6be" font-size="14" font-weight="700" text-anchor="start">SO-101    /    SENSOR SKILLBOOK</text>
+<text x="38" y="44" fill="#72e6be" font-size="14" font-weight="700" text-anchor="start">SO-101 Keypose Sensing — Extended Benchmarks</text>
 <text x="1060" y="44" fill="#bad0d5" font-size="15" font-weight="500" text-anchor="end">GPT-6.3 Astra   ·   Ultra    /    250 episodes</text>
 <text x="38" y="86" fill="#f6fcfb" font-size="27" font-weight="700" text-anchor="start">같은 50개 장면에서 다섯 방식의 호출 수와 성공당 환산액</text>
 <text x="38" y="133" fill="#bad0d5" font-size="16" font-weight="500" text-anchor="start">방식</text>

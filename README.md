@@ -1,10 +1,12 @@
-# Sensor Skillbook · Thermal & Touch
+# SO-101 Keypose Sensing — Extended Benchmarks
+
+*Evaluating Multimodal Sensing Strategies under Thermal, Tactile, and Acoustic Conditions*
 
 *SO-ARM101 / MuJoCo · GPT-6.3 Astra Ultra · 2026.12.27–28*
 
-**완료 · 250/250회**　[통합 실험 페이지](https://hedy23.github.io/so101-thermal-touch/) · [250개 영상과 모델 관측](https://hedy23.github.io/so101-thermal-touch/#explore) · [장면별 그래프](https://hedy23.github.io/so101-thermal-touch/#paired-scenes) · [달러 환산](https://hedy23.github.io/so101-thermal-touch/#cost) · [이전 실험과 비교](https://hedy23.github.io/so101-thermal-touch/#previous) · [실험의 한계](#실험의-한계) · [플러그 체결음](https://hedy23.github.io/so101-thermal-touch/?task=plug#explore) · [재현 방법](METHODS.md)
+**완료 · 250/250회**　[통합 실험 페이지](https://hedy23.github.io/so101-keypose-sensing-extended/) · [250개 영상과 모델 관측](https://hedy23.github.io/so101-keypose-sensing-extended/#explore) · [장면별 그래프](https://hedy23.github.io/so101-keypose-sensing-extended/#paired-scenes) · [달러 환산](https://hedy23.github.io/so101-keypose-sensing-extended/#cost) · [이전 실험과 비교](https://hedy23.github.io/so101-keypose-sensing-extended/#previous) · [실험의 한계](#실험의-한계) · [플러그 체결음](https://hedy23.github.io/so101-keypose-sensing-extended/?task=plug#explore) · [재현 방법](METHODS.md)
 
-로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [이전 연구](https://github.com/hedy23/so101-keypose-sensing)와 별도로 새로 실행했다.
+로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [SO-101 Keypose Sensing](https://github.com/hedy23/so101-keypose-sensing)의 다섯 가지 관측·계획 방식을 새로운 과제에서 평가한 후속 연구다.
 
 완료한 **250회 중 248회 성공**했다. 모델이 판단한 횟수는 4,229회, 총 사용량은 32,274,182토큰이다. 입력 31,379,136토큰 중 24,030,621토큰(76.58%)에 캐시가 적용됐다. 각 방식으로 모두 실행한 장면은 **50/50개**다.
 
@@ -12,7 +14,7 @@
 
 50회 모두 성공한 방식은 A, E, A′다. 그중 총토큰을 가장 적게 쓴 방식은 **E**다. 전체에서 호출 수가 가장 적은 방식은 **A′**(555회), 총토큰이 가장 적은 방식은 **F**(5,342,199토큰, 성공 49/50)다. 토큰은 실제 과금액과 다르다. 방식별 실패가 한두 건 차이인 만큼 성공률 순위를 일반화하기 어렵다.
 
-**[실제 명령으로 재현한 영상 250편](https://hedy23.github.io/so101-thermal-touch/?case=test-plug-L4-0000-A#explore)**　각 장면에서 연구자 시점과 모델이 받은 관측을 바꿔 볼 수 있다. 영상은 기록된 명령을 다시 실행해 시뮬레이션 시각과 물리 판정을 대조했다.
+**[실제 명령으로 재현한 영상 250편](https://hedy23.github.io/so101-keypose-sensing-extended/?case=test-plug-L4-0000-A#explore)**　각 장면에서 연구자 시점과 모델이 받은 관측을 바꿔 볼 수 있다. 영상은 기록된 명령을 다시 실행해 시뮬레이션 시각과 물리 판정을 대조했다.
 
 **성공률 해석에 주의가 필요하다.** 50개 장면 중 48개에서 다섯 방식이 모두 성공했다. 최종 성공 248건 중 220건은 중간에 오류가 있었다. [실험의 한계](#실험의-한계)에서 성공 기준과 천장 효과를 설명한다.
 
@@ -31,11 +33,11 @@
 
 같은 입력을 전부 일반 입력으로 계산한 금액은 $286.83이다. 캐시를 반영하면 환산액이 $182.63 낮아진다. 100만 토큰당 일반 입력 8달러, 캐시 읽기 0.40달러, 출력 40달러를 적용했다. [GPT-6.3 Astra 표준 요금표](https://developers.openai.com/api/docs/models/gpt-6.3-astra)
 
-F는 E보다 총토큰을 312,979개 적게 썼지만 단가가 높은 출력 토큰은 22,916개 더 썼다. 그 결과 총 환산액은 F가 E보다 $0.485 높았다. 실패도 비용에 포함하고 추론 토큰은 한 번만 셌다. [계산 방법](METHODS.md) · [과제별 환산액](https://hedy23.github.io/so101-thermal-touch/#cost)
+F는 E보다 총토큰을 312,979개 적게 썼지만 단가가 높은 출력 토큰은 22,916개 더 썼다. 그 결과 총 환산액은 F가 E보다 $0.485 높았다. 실패도 비용에 포함하고 추론 토큰은 한 번만 셌다. [계산 방법](METHODS.md) · [과제별 환산액](https://hedy23.github.io/so101-keypose-sensing-extended/#cost)
 
 ## 이전 실험과 비교하면 왜 비용 순위가 바뀌었을까?
 
-[기존 실험 · SO-101 Keypose Sensing](https://github.com/hedy23/so101-keypose-sensing) · [기존 결과 페이지](https://hedy23.github.io/so101-keypose-sensing/) · [지표별 비교 그래프](https://hedy23.github.io/so101-thermal-touch/#previous) · [두 실험의 집계 CSV](docs/keypose-comparison.csv)
+[기존 실험 · SO-101 Keypose Sensing](https://github.com/hedy23/so101-keypose-sensing) · [기존 결과 페이지](https://hedy23.github.io/so101-keypose-sensing/) · [지표별 비교 그래프](https://hedy23.github.io/so101-keypose-sensing-extended/#previous) · [두 실험의 집계 CSV](docs/keypose-comparison.csv)
 
 **A·C·E 중 실행당 비용이 가장 낮은 방식은 A에서 E로 바뀌었다.** 다섯 방식을 모두 보면 기존에는 F, 이번에는 E가 가장 저렴했다. 이번에 E와 A는 모두 50회 성공했고, E는 A보다 실행당 토큰을 23.6%, 환산액을 16.5% 적게 썼다.
 
@@ -77,9 +79,9 @@ F는 E보다 총토큰을 312,979개 적게 썼지만 단가가 높은 출력 �
 
 전체 장면을 기준으로 보면 대화 이력이 쌓이기 전인 첫 판단부터 평균 입력이 줄었다. C는 9,215 → 2,438토큰, E는 9,290 → 2,509토큰이었다. 호출당 추론 토큰도 C는 188 → 107개, E는 251 → 148개로 줄었다. 모델 버전과 추론 강도, 입력 구성, 과제와 그리퍼 외형이 함께 달라졌다. 어느 한 요인의 효과를 확인하려면 같은 장면과 설정에서 그 요인만 바꿔 비교해야 한다. [기록 출처와 계산 방법](METHODS.md#keypose)
 
-[![장면별 평균 모델 호출 수와 성공당 API 환산액, 캐시 비율](docs/comparison.svg)](https://hedy23.github.io/so101-thermal-touch/#study)
+[![장면별 평균 모델 호출 수와 성공당 API 환산액, 캐시 비율](docs/comparison.svg)](https://hedy23.github.io/so101-keypose-sensing-extended/#study)
 
-[다섯 영상 동시 재생](https://hedy23.github.io/so101-thermal-touch/#compare) · [호출 횟수별 성공률](https://hedy23.github.io/so101-thermal-touch/#calls) · [전체 장비 보기](https://hedy23.github.io/so101-thermal-touch/#rig) · [판단별 기록 내려받기](docs/steps.csv)
+[다섯 영상 동시 재생](https://hedy23.github.io/so101-keypose-sensing-extended/#compare) · [호출 횟수별 성공률](https://hedy23.github.io/so101-keypose-sensing-extended/#calls) · [전체 장비 보기](https://hedy23.github.io/so101-keypose-sensing-extended/#rig) · [판단별 기록 내려받기](docs/steps.csv)
 
 ## 같은 장면에서 동작을 묶으면 어떻게 달라질까?
 
@@ -92,7 +94,7 @@ A와 A′는 모든 센서를 자동으로 받는다. E와 F는 동작 뒤 확�
 
 ### 배터리 01 · 내려놓고 손을 떼는 순간
 
-E는 [18번째 호출](https://hedy23.github.io/so101-thermal-touch/?case=test-battery-L1-0000-E&step=18#explore)에서 배터리를 트레이로 내렸다. 관측을 확인한 뒤 [19번째 호출](https://hedy23.github.io/so101-thermal-touch/?case=test-battery-L1-0000-E&step=19#explore)에서 그리퍼를 48 mm까지 벌렸다. F는 [14번째 호출](https://hedy23.github.io/so101-thermal-touch/?case=test-battery-L1-0000-F&step=14#explore)에서 두 자세를 한 번에 지시했다.
+E는 [18번째 호출](https://hedy23.github.io/so101-keypose-sensing-extended/?case=test-battery-L1-0000-E&step=18#explore)에서 배터리를 트레이로 내렸다. 관측을 확인한 뒤 [19번째 호출](https://hedy23.github.io/so101-keypose-sensing-extended/?case=test-battery-L1-0000-E&step=19#explore)에서 그리퍼를 48 mm까지 벌렸다. F는 [14번째 호출](https://hedy23.github.io/so101-keypose-sensing-extended/?case=test-battery-L1-0000-F&step=14#explore)에서 두 자세를 한 번에 지시했다.
 
 ~~~mermaid
 flowchart TD
@@ -115,11 +117,11 @@ flowchart TD
 
 | 과제 | 난이도 | A | C | E | A′ | F |
 |---|---|---:|---:|---:|---:|---:|
-| [고온 배터리 선별](https://hedy23.github.io/so101-thermal-touch/?task=battery#explore) | 쉬움 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
-| [온도 반응 시험지 침지](https://hedy23.github.io/so101-thermal-touch/?task=window#explore) | 쉬움 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
-| [가려진 고온 캔 이송](https://hedy23.github.io/so101-thermal-touch/?task=view#explore) | 중간 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
-| [고온 밸브 차단](https://hedy23.github.io/so101-thermal-touch/?task=valve#explore) | 중상 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
-| [체결음을 듣고 플러그 잠그기](https://hedy23.github.io/so101-thermal-touch/?task=plug#explore) | 상 | 10/10 | 9/10 | 10/10 | 10/10 | 9/10 |
+| [고온 배터리 선별](https://hedy23.github.io/so101-keypose-sensing-extended/?task=battery#explore) | 쉬움 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
+| [온도 반응 시험지 침지](https://hedy23.github.io/so101-keypose-sensing-extended/?task=window#explore) | 쉬움 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
+| [가려진 고온 캔 이송](https://hedy23.github.io/so101-keypose-sensing-extended/?task=view#explore) | 중간 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
+| [고온 밸브 차단](https://hedy23.github.io/so101-keypose-sensing-extended/?task=valve#explore) | 중상 | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
+| [체결음을 듣고 플러그 잠그기](https://hedy23.github.io/so101-keypose-sensing-extended/?task=plug#explore) | 상 | 10/10 | 9/10 | 10/10 | 10/10 | 9/10 |
 
 | 같은 배치의 두 조건 | A | C | E | A′ | F |
 |---|---:|---:|---:|---:|---:|
@@ -151,7 +153,7 @@ flowchart TD
 
 방식별 행과 과제별 행은 같은 결과를 두 관점에서 집계했다. 자세한 오류 정의와 즉시 실패 조건은 [채점 방법](METHODS.md)에서 확인할 수 있다.
 
-[호출 수를 바꿔 누적 성공률 보기](https://hedy23.github.io/so101-thermal-touch/#calls) · 관측된 경로에서 몇 번째 호출까지 성공했는지 비교한다. 모델에 주어진 호출 예산은 그대로였다.
+[호출 수를 바꿔 누적 성공률 보기](https://hedy23.github.io/so101-keypose-sensing-extended/#calls) · 관측된 경로에서 몇 번째 호출까지 성공했는지 비교한다. 모델에 주어진 호출 예산은 그대로였다.
 
 | 방식 | 10회 이내 | 20회 이내 | 30회 이내 | 최종 성공 |
 |---|---:|---:|---:|---:|
@@ -204,8 +206,8 @@ C는 센서 하나를 볼 때마다 호출을 하나 쓰고, A′·F는 한 번�
 
 | 실패한 장면 | 방식 | 종료 사유 | 호출 수 | 오류 수 |
 |---|---|---|---:|---:|
-| [체결음을 듣고 플러그 잠그기 03](https://hedy23.github.io/so101-thermal-touch/?case=test-plug-L4-0002-C#explore) | C | 호출 한도 | 48 | 5 |
-| [체결음을 듣고 플러그 잠그기 07](https://hedy23.github.io/so101-thermal-touch/?case=test-plug-L4-0006-F#explore) | F | 호출 한도 | 48 | 11 |
+| [체결음을 듣고 플러그 잠그기 03](https://hedy23.github.io/so101-keypose-sensing-extended/?case=test-plug-L4-0002-C#explore) | C | 호출 한도 | 48 | 5 |
+| [체결음을 듣고 플러그 잠그기 07](https://hedy23.github.io/so101-keypose-sensing-extended/?case=test-plug-L4-0006-F#explore) | F | 호출 한도 | 48 | 11 |
 
 ## 목표에 얼마나 가까웠나?
 
@@ -224,7 +226,7 @@ C는 센서 하나를 볼 때마다 호출을 하나 쓰고, A′·F는 한 번�
 
 ## 실험 장비
 
-| [기본 배치 · 전체 시점 영상](https://hedy23.github.io/so101-thermal-touch/so101-plug-overview.mp4) | [시험지용 배치](https://hedy23.github.io/so101-thermal-touch/#rig) |
+| [기본 배치 · 전체 시점 영상](https://hedy23.github.io/so101-keypose-sensing-extended/so101-plug-overview.mp4) | [시험지용 배치](https://hedy23.github.io/so101-keypose-sensing-extended/#rig) |
 |---|---|
 | ![플러그와 SO-101](docs/so101-plug-overview.png) | ![컵을 내려다보는 열화상 카메라](docs/so101-window-overview.png) |
 

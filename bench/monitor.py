@@ -8,7 +8,7 @@ root=Path(sys.argv[1]).resolve()
 names=("배터리 선별","시험지 침지","가려진 캔","밸브 차단","플러그 체결음")
 bg="#102333"; white="#ecf6fc"; dim="#a5bbc9"; green="#6af0c1"; gold="#ffcc7a"
 app=Tk()
-app.title("SO-101  ·  MuJoCo")
+app.title("SO-101 Keypose Sensing — Extended Benchmarks")
 app.configure(bg=bg)
 app.resizable(False,False)
 pin=BooleanVar(value=True)
