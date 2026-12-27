@@ -246,7 +246,7 @@
     const s=steps[step]||{};
     const act=s.action||{};
     const name=actions[act.skill]||act.skill||"명령 없음";
-    $("action").textContent=steps.length?name+(s.tilt_hint?" · 도달 불가, 대체 각도 제시":s.had_error?" · 실행 오류":"")+(s.frame_source?" · "+(camera[s.frame_source]||s.frame_source):""):"재생 기록 없음";
+    $("action").textContent=steps.length?name+(s.tilt_hint?" · 도달 불가, "+field(s.tilt_hint_deg,"°")+" 제시":s.had_error?" · 실행 오류":"")+(s.frame_source?" · "+(camera[s.frame_source]||s.frame_source):""):"재생 기록 없음";
     $("time").textContent=valid(s.time_s)?"시뮬레이션 "+num(s.time_s,3)+"초":"";
     $("step-count").textContent=steps.length?two(step)+" / "+two(steps.length-1):"—";
     $("scrub").value=step;
@@ -433,6 +433,8 @@
           num(v.recovered_successes)+" ("+pct(v.recovered_success_rate)+")",num(v.episodes-v.successes),
           num(v.tilt_hint_calls)+" / "+num(v.error_calls)];
       })));
+    const sumMetric=key=>group.reduce((n,v)=>n+(v[key]||0),0);
+    if(sumMetric("tilt_hint_calls"))errors.append(el("p","각도 안내 "+num(sumMetric("tilt_hint_calls"))+"건 중 "+num(sumMetric("next_tilt_matches"))+"건에서 바로 다음 명령의 첫 자세가 제시된 기울기와 같았습니다. 이 중 "+num(sumMetric("next_pose_matches"))+"건은 직전 명령과 위치 및 손목 회전까지 같았습니다.","note"));
     results.append(errors);
     results.append(withinCalls(scope,stats));
     const totals=card("방식별 합계","캐시 비율은 입력 토큰 수를 기준으로 가중합니다. 사용량 기록이 빠진 그룹은 토큰 칸을 비워 둡니다.");

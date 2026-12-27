@@ -1,6 +1,6 @@
 """Accounting for command rejection, without changing the simulator's outcome."""
 import unittest
-from export_study import live_step, stats
+from export_study import live_step, stats, hint_followup
 
 
 def episode(success, errors):
@@ -15,6 +15,15 @@ def episode(success, errors):
 
 
 class Recovery(unittest.TestCase):
+    def test_hint_followup(self):
+        call={"action":{"keyposes":[{"xyz_m":[1,2,3],"roll_deg":30}]},
+              "result":{"error":"Same XYZ/roll is reachable at tilt_deg=-20. Arm stationary."}}
+        self.assertFalse(hint_followup(call,None)["next_tilt_match"])
+        pose={"xyz_m":[1,2,3],"tilt_deg":-20,"roll_deg":30}
+        self.assertTrue(hint_followup(call,{"action":pose})["next_pose_match"])
+        self.assertFalse(hint_followup(call,{"action":dict(pose,roll_deg=0)})["next_pose_match"])
+        self.assertFalse(hint_followup(call,{"action":{"keyposes":[{},pose]}})["next_tilt_match"])
+
     def test_partition_and_rates(self):
         hint="Same XYZ/roll is reachable at tilt_deg=5. Arm stationary."
         r=stats([episode(True,[None]),episode(True,[hint,hint,None]),

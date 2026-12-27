@@ -35,6 +35,8 @@ def check(data,root):
         assert e["reasoning_tokens"]<=e["output_tokens"]
         assert e["elapsed_s"]>0 and 0<=e["cache_fraction"]<=1
         assert 0 <= e["tilt_hint_calls"] <= e["error_calls"] <= e["calls"]
+        assert 0 <= e["next_pose_matches"] <= e["next_tilt_matches"] <= e["tilt_hint_calls"]
+        assert sum(s.get("tilt_hint_deg") is not None for s in e["steps"])==e["tilt_hint_calls"]
         assert e["successes"]==e["clean_successes"]+e["recovered_successes"]
         assert bool(e["recovered_successes"])==(e["success"] and e["error_calls"]>0)
         if e["task"]=="plug" and e["success"]:
@@ -107,6 +109,8 @@ def report(root,stage):
 같은 장면에서 모델이 명령을 고쳐 제한 안에 성공하면 최종 성공으로 센다. **오류 기록 없이 {all_['clean_successes']}회({pct(all_['clean_success_rate'])}), 오류 후 {all_['recovered_successes']}회({pct(all_['recovered_success_rate'])}) 성공**했다. 두 비율은 완료한 {done}회가 분모다. 오류가 있었던 {all_['error_episodes']}회 중 성공한 비율은 {pct(all_['recovery_rate'])}다.
 
 오류를 기록한 호출 {all_['error_calls']}건 중 {all_['tilt_hint_calls']}건에는 시뮬레이터가 같은 위치에서 도달 가능한 대체 각도를 제시했다. 다음 명령은 모델이 선택한다. 이 보조 분석은 명령 거부와 응답 형식 오류를 집계하며, 잘못 짚었다가 스스로 위치를 바꾸는 등 모든 시행착오를 잡아내지는 못한다.
+
+바로 다음 명령의 첫 자세에 제시된 각도가 들어간 경우는 {all_['next_tilt_matches']}건이다. 그중 {all_['next_pose_matches']}건은 직전 명령의 위치와 손목 회전까지 일치했다. 각도 안내가 성공에 미친 인과 효과는 이 실험으로 측정하지 않았다.
 
 | 구분 | 완료 | 최종 성공률 | 오류 없이 성공 | 오류 없이 성공한 비율 | 오류 후 성공 | 실패·시간 초과 | 대체 각도 제시 / 오류 호출 |
 |---|---:|---:|---:|---:|---:|---:|---:|

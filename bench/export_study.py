@@ -171,6 +171,8 @@ def stats(episodes):
                 median_uninterrupted_model_s=round(median(clean_wall),4) if clean_wall else None,
                 error_calls=sum(s["had_error"] for s in steps),
                 tilt_hint_calls=sum(s.get("tilt_hint",False) for s in steps),
+                next_tilt_matches=sum(s.get("next_tilt_match",False) for s in steps),
+                next_pose_matches=sum(s.get("next_pose_match",False) for s in steps),
                 error_episodes=len(flagged), clean_successes=clean,
                 recovered_successes=recovered,
                 clean_success_rate=ratio(clean,len(episodes)),
@@ -299,6 +301,22 @@ def touch(sensors):
     return loads
 
 
+def hint_followup(call,following):
+    """Compare recorded commands, without attributing intention to the policy."""
+    err=str(call["result"].get("error",""))
+    match=re.search(r"Same XYZ/roll is reachable at tilt_deg=(-?\d+(?:\.\d+)?)\. Arm stationary\.",err)
+    if not match:
+        return {}
+    deg=float(match[1])
+    prev=call.get("action") or {}
+    nxt=(following or {}).get("action") or {}
+    first=(nxt.get("keyposes") or [nxt])[0]
+    tilt=first.get("tilt_deg")==deg
+    same=tilt and bool(first.get("xyz_m")) and any(
+        first.get("xyz_m")==p.get("xyz_m") and first.get("roll_deg",0)==p.get("roll_deg",0)
+        for p in (prev.get("keyposes") or [prev]))
+    return dict(tilt_hint_deg=deg,next_tilt_match=tilt,next_pose_match=same)
+
 def live_step(n, packet, call, folder, assets, plug=False):
     sensors = packet.get("sensors", {})
     act = action(call.get("action") if n else {"skill": "initial"})
@@ -404,6 +422,7 @@ def live_episodes(args, assets):
                 end=datetime.fromisoformat(logs[-1]["finished_utc"]).timestamp()+logs[-1]["local_s"]
                 for n, c in enumerate(logs, 1):
                     steps.append(live_step(n, c["result"], c, obs, images, plug=k == "plug"))
+                    steps[-1].update(hint_followup(c,logs[n] if n<len(logs) else None))
                 has_media = any(v["frame"] or v["thermal"] or v["audio"] for v in steps)
                 if has_media:
                     counts[k, arm] += 1
@@ -471,7 +490,8 @@ def export_csv(data, out):
                 "continued_cache_fraction","tokens_per_success","error_calls","tilt_hint_calls",
                 "error_episodes","clean_successes","recovered_successes","clean_success_rate",
                 "recovered_success_rate","recovery_rate","restored_calls","resumed_episodes",
-                "median_uninterrupted_elapsed_s","median_uninterrupted_model_s"]
+                "median_uninterrupted_elapsed_s","median_uninterrupted_model_s",
+                "next_tilt_matches","next_pose_matches"]
     group_keys = ["scope", "group", "arm"]
     csv_file(out / CSV["summary"], group_keys + measures,
              (dict(scope=scope, group=key, arm=arm, **s) for scope, key, arm, s in groups))
@@ -496,7 +516,8 @@ def export_csv(data, out):
                         row[key] = None
                 yield row
     columns = ["step", "time_s", "simulation_before_s", "action", "requested", "delivered",
-               "touch_N", "temperature_C", "thermal_time_s", "had_error", "tilt_hint", "restored", "frame_source",
+               "touch_N", "temperature_C", "thermal_time_s", "had_error", "tilt_hint", "tilt_hint_deg",
+               "next_tilt_match","next_pose_match","restored", "frame_source",
                "frame", "thermal", "audio", "wall_s", *TOKENS, "reasoning_tokens", "block_turn","wire_sha256","wire_images"]
     csv_file(out / CSV["steps"], info + columns, step_rows())
 
