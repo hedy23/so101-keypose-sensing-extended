@@ -190,7 +190,7 @@
     $("outcome").hidden=control;
     if(record){
       $("outcome").className="outcome "+(record.success?"ok":"bad");
-      $("outcome").textContent=(record.success?"성공":"실패 · "+(reasons[record.reason]||record.reason||record.outcome))+"  /  "+num(record.calls)+"회 호출  /  "+num(record.total_tokens)+" 토큰";
+      $("outcome").textContent=(record.success?(record.error_calls?"오류 후 성공":"오류 기록 없이 성공"):"실패 · "+(reasons[record.reason]||record.reason||record.outcome))+"  /  "+num(record.calls)+"회 호출 · 오류 "+num(record.error_calls)+"건  /  "+num(record.total_tokens)+" 토큰";
     }
     steps=control ? (d.steps||[]) : (record?.steps||[]);
     const still=control && !steps.length && d.thumbnail;
@@ -246,7 +246,7 @@
     const s=steps[step]||{};
     const act=s.action||{};
     const name=actions[act.skill]||act.skill||"명령 없음";
-    $("action").textContent=steps.length?name+(s.had_error?" · 실행 오류":"")+(s.frame_source?" · "+(camera[s.frame_source]||s.frame_source):""):"재생 기록 없음";
+    $("action").textContent=steps.length?name+(s.tilt_hint?" · 도달 불가, 대체 각도 제시":s.had_error?" · 실행 오류":"")+(s.frame_source?" · "+(camera[s.frame_source]||s.frame_source):""):"재생 기록 없음";
     $("time").textContent=valid(s.time_s)?"시뮬레이션 "+num(s.time_s,3)+"초":"";
     $("step-count").textContent=steps.length?two(step)+" / "+two(steps.length-1):"—";
     $("scrub").value=step;
@@ -371,21 +371,36 @@
     }
     if(complete<target) results.append(el("p","현재 공개된 "+num(complete)+"개 에피소드만 집계했습니다. 방식별로 완료된 장면이 다를 수 있습니다.","pending"));
     const grid=el("div",null,"chart-grid");
-    const success=card("성공률","성공한 횟수를 해당 방식의 완료 횟수로 나눴습니다.");
+    const success=card("최종 성공률","같은 에피소드에서 명령을 수정한 뒤 성공한 경우도 포함합니다.");
     const tokens=card("에피소드당 평균 토큰","실패한 에피소드의 사용량도 포함합니다.");
     const mean=s=>s.episodes && valid(s.total_tokens)?s.total_tokens/s.episodes:null;
     const high=Math.max(...group.map(s=>mean(s)||0),1);
     for(const a of arms){
       const v=stats(a),avg=mean(v);
-      success.append(chartRow(a,[["success",v.success_rate]],v.episodes?pct(v.success_rate):"—"));
+      success.append(chartRow(a,[["success",v.clean_success_rate,"오류 기록 없이 성공 "+pct(v.clean_success_rate)],["recovered",v.recovered_success_rate,"오류 후 성공 "+pct(v.recovered_success_rate)]],v.episodes?pct(v.success_rate):"—"));
       const parts=[["uncached","uncached_input_tokens","비캐시 입력"],["cached","cached_input_tokens","캐시 입력"],["output","output_tokens","출력"]].map(([name,key,t])=>[name,avg!=null?v[key]/v.episodes/high:0,t+" "+num(v[key]/v.episodes)]);
       tokens.append(chartRow(a,parts,num(avg)));
     }
+    const split=el("div",null,"legend");
+    for(const [key,l] of [["success","오류 기록 없이 성공"],["recovered","오류 후 성공"]]){
+      const item=el("span");item.append(el("i",null,key),l);split.append(item);
+    }
+    success.append(split);
     const legend=el("div",null,"legend");
     for(const [key,l] of [["uncached","비캐시 입력"],["cached","캐시 입력"],["output","출력"]]){
       const item=el("span");item.append(el("i",null,key),l);legend.append(item);
     }
     tokens.append(legend);grid.append(success,tokens);results.append(grid);
+    const errors=card("명령을 고쳐서 성공했나?","각 비율의 분모는 해당 방식에서 완료한 에피소드 수입니다. 오류는 명령 거부나 응답 형식 오류로 한정합니다. 도달하기 어려운 자세에는 시뮬레이터가 대체 각도를 알려주기도 합니다.");
+    errors.append(table(["방식","완료","오류 기록 없이 성공","오류 후 성공","실패·시간 초과","대체 각도 제시 / 오류 호출"],
+      arms.map(a=>{
+        const v=stats(a);
+        if(!v.episodes)return [label(a),...Array(5).fill("—")];
+        return [label(a),num(v.episodes),num(v.clean_successes)+" ("+pct(v.clean_success_rate)+")",
+          num(v.recovered_successes)+" ("+pct(v.recovered_success_rate)+")",num(v.episodes-v.successes),
+          num(v.tilt_hint_calls)+" / "+num(v.error_calls)];
+      })));
+    results.append(errors);
     const totals=card("방식별 합계","캐시 비율은 입력 토큰 수를 기준으로 가중합니다. 사용량 기록이 빠진 그룹은 토큰 칸을 비워 둡니다.");
     totals.append(table(["방식","성공 / 완료","호출","입력","캐시 입력","출력","총토큰","캐시 비율","첫 호출 제외","누락 호출"],
       arms.map(a=>{

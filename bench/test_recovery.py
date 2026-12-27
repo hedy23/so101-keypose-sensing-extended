@@ -1,0 +1,29 @@
+"""Accounting for command rejection, without changing the simulator's outcome."""
+import unittest
+from export_study import live_step, stats
+
+
+def episode(success, errors):
+    steps=[live_step(0,{}, {},None,None)]
+    for i, err in enumerate(errors,1):
+        call=dict(action={"skill":"look_left"},wall_s=1,block_turn=i,
+                  usage=dict(input_tokens=12,cached_input_tokens=4,output_tokens=2))
+        if err=="format":
+            call["failure"]="invalid_action_format"
+        steps.append(live_step(i,{"error":err if err!="format" else None},call,None,None))
+    return dict(steps=steps,success=success,elapsed_s=2,simulation_s=1)
+
+
+class Recovery(unittest.TestCase):
+    def test_partition_and_rates(self):
+        hint="Same XYZ/roll is reachable at tilt_deg=5. Arm stationary."
+        r=stats([episode(True,[None]),episode(True,[hint,hint,None]),
+                 episode(False,["format"]),episode(False,[None])])
+        self.assertEqual((r["episodes"],r["calls"],r["error_episodes"],r["error_calls"],r["tilt_hint_calls"]),(4,6,2,3,2))
+        self.assertEqual((r["successes"],r["clean_successes"],r["recovered_successes"]),(2,1,1))
+        self.assertEqual((r["success_rate"],r["clean_success_rate"],r["recovered_success_rate"],r["recovery_rate"]),(.5,.25,.25,.5))
+        self.assertEqual(r["total_tokens"],6*14)
+
+    def test_missing_denominators(self):
+        self.assertIsNone(stats([])["clean_success_rate"])
+        self.assertIsNone(stats([episode(True,[None])])["recovery_rate"])

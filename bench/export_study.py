@@ -141,6 +141,9 @@ def stats(episodes):
     steps = [step for ep in episodes for step in ep["steps"] if step["step"] > 0]
     missing = sum(s["total_tokens"] is None for s in steps)
     successes = sum(ep["success"] for ep in episodes)
+    flagged = [ep for ep in episodes if any(s["had_error"] for s in ep["steps"] if s["step"])]
+    recovered = sum(ep["success"] for ep in flagged)
+    clean = successes - recovered
     delivered = Counter(v for ep in episodes for s in ep["steps"] for v in s["delivered"])
     requested = Counter(v for s in steps for v in s["requested"])
     receipts = None
@@ -158,6 +161,13 @@ def stats(episodes):
     sim=sum(ep["simulation_s"] for ep in episodes)
     active=[s for s in steps if s.get("block_turn",1)>1]
     return dict(episodes=len(episodes), successes=successes,
+                error_calls=sum(s["had_error"] for s in steps),
+                tilt_hint_calls=sum(s.get("tilt_hint",False) for s in steps),
+                error_episodes=len(flagged), clean_successes=clean,
+                recovered_successes=recovered,
+                clean_success_rate=ratio(clean,len(episodes)),
+                recovered_success_rate=ratio(recovered,len(episodes)),
+                recovery_rate=ratio(recovered,len(flagged)),
                 elapsed_s=round(elapsed,4),sim_total_s=round(sim,4),
                 mean_elapsed_s=ratio(elapsed,len(episodes)),mean_sim_s=ratio(sim,len(episodes)),
                 mean_model_s=ratio(wall,len(episodes)),mean_call_s=ratio(wall,len(steps)),
@@ -308,6 +318,7 @@ def live_step(n, packet, call, folder, assets, plug=False):
                 wire_images=call.get("wire_images",[]),
                 simulation_before_s=number(call.get("simulation_before_s")),
                 had_error=bool(packet.get("error") or call.get("failure")),
+                tilt_hint="Same XYZ/roll is reachable at tilt_deg=" in str(packet.get("error","")),
                 temperature_C=number(heat.get("cup_surface_roi_median_C")), thermal_time_s=number(heat.get("t_s")),
                 **tokens(call.get("usage")))
 
@@ -447,7 +458,9 @@ def export_csv(data, out):
     measures = ["episodes", "successes", "success_rate", "calls", "missing_usage", *TOKENS,
                 "after_first_call_fraction", "wall_s","elapsed_s","sim_total_s","mean_elapsed_s","mean_sim_s",
                 "mean_model_s","mean_call_s","avg_calls","calls_with_cache","reasoning_tokens",
-                "continued_cache_fraction","tokens_per_success"]
+                "continued_cache_fraction","tokens_per_success","error_calls","tilt_hint_calls",
+                "error_episodes","clean_successes","recovered_successes","clean_success_rate",
+                "recovered_success_rate","recovery_rate"]
     group_keys = ["scope", "group", "arm"]
     csv_file(out / CSV["summary"], group_keys + measures,
              (dict(scope=scope, group=key, arm=arm, **s) for scope, key, arm, s in groups))
@@ -472,7 +485,7 @@ def export_csv(data, out):
                         row[key] = None
                 yield row
     columns = ["step", "time_s", "simulation_before_s", "action", "requested", "delivered",
-               "touch_N", "temperature_C", "thermal_time_s", "had_error", "frame_source",
+               "touch_N", "temperature_C", "thermal_time_s", "had_error", "tilt_hint", "frame_source",
                "frame", "thermal", "audio", "wall_s", *TOKENS, "reasoning_tokens", "block_turn","wire_sha256","wire_images"]
     csv_file(out / CSV["steps"], info + columns, step_rows())
 

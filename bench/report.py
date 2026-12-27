@@ -34,6 +34,9 @@ def check(data,root):
         assert e["total_tokens"]==e["input_tokens"]+e["output_tokens"]
         assert e["reasoning_tokens"]<=e["output_tokens"]
         assert e["elapsed_s"]>0 and 0<=e["cache_fraction"]<=1
+        assert 0 <= e["tilt_hint_calls"] <= e["error_calls"] <= e["calls"]
+        assert e["successes"]==e["clean_successes"]+e["recovered_successes"]
+        assert bool(e["recovered_successes"])==(e["success"] and e["error_calls"]>0)
         if e["task"]=="plug" and e["success"]:
             m=e["metrics"]
             assert m["audio_received_s"] and m["latched"] and m["depth_below_rim_mm"]>=12
@@ -41,6 +44,9 @@ def check(data,root):
     summary=data["summary"]["all"]
     with (DOCS/"steps.csv").open(encoding="utf-8-sig",newline="") as f:rows=[x for x in csv.DictReader(f) if int(x["step"])]
     assert len(rows)==summary["calls"]
+    assert sum(x["had_error"]=="True" for x in rows)==summary["error_calls"]
+    assert sum(x["tilt_hint"]=="True" for x in rows)==summary["tilt_hint_calls"]
+    assert summary["successes"]==summary["clean_successes"]+summary["recovered_successes"]
     assert sum(int(x["total_tokens"]) for x in rows)==(summary["total_tokens"] or 0)
     for x in [*data["tasks"],*data["episodes"]]:
         for s in x["steps"]:
@@ -83,7 +89,7 @@ def report(root,stage):
         text+=f"**[실제 명령으로 재현한 영상 {len(films)}편]({PAGE}?case={pick['id']}#explore)**　각 장면에서 연구자 시점과 모델이 받은 관측을 바꿔 볼 수 있다. 영상은 기록된 명령을 다시 실행해 시뮬레이션 시각과 물리 판정을 대조했다.\n\n"
     text+="""## 어느 과제에서 성공했나?
 
-칸마다 성공 횟수와 완료 횟수를 표시한다. 과제 이름을 누르면 시뮬레이션과 센서 기록을 볼 수 있다.
+칸마다 성공 횟수와 완료 횟수를 표시한다. 난이도는 과제를 설계할 때 예상한 수준이다. 과제 이름을 누르면 시뮬레이션과 센서 기록을 볼 수 있다.
 
 | 과제 | 난이도 | A | C | E | A′ | F |
 |---|---|---:|---:|---:|---:|---:|
@@ -94,7 +100,23 @@ def report(root,stage):
     text+="\n| 같은 배치의 두 조건 | A | C | E | A′ | F |\n|---|---:|---:|---:|---:|---:|\n"
     for task,k,title in [("window","hot","시험지 · 가열"),("window","dry","시험지 · 비가열"),("plug","manual","딸깍 1회 · 추가 압착"),("plug","auto","딸깍 2회 · 즉시 해제")]:
         text+=f"| {title} | "+" | ".join(score(summary[task][k][a]) for a in ARMS)+" |\n"
+    text+=f"""
+## 중간에 오류가 있었나?
+
+같은 장면에서 모델이 명령을 고쳐 제한 안에 성공하면 최종 성공으로 센다. **오류 기록 없이 {all_['clean_successes']}회({pct(all_['clean_success_rate'])}), 오류 후 {all_['recovered_successes']}회({pct(all_['recovered_success_rate'])}) 성공**했다. 두 비율은 완료한 {done}회가 분모다. 오류가 있었던 {all_['error_episodes']}회 중 성공한 비율은 {pct(all_['recovery_rate'])}다.
+
+오류를 기록한 호출 {all_['error_calls']}건 중 {all_['tilt_hint_calls']}건에는 시뮬레이터가 같은 위치에서 도달 가능한 대체 각도를 제시했다. 다음 명령은 모델이 선택한다. 이 보조 분석은 명령 거부와 응답 형식 오류를 집계하며, 잘못 짚었다가 스스로 위치를 바꾸는 등 모든 시행착오를 잡아내지는 못한다.
+
+| 구분 | 완료 | 최종 성공률 | 오류 없이 성공 | 오류 없이 성공한 비율 | 오류 후 성공 | 실패·시간 초과 | 대체 각도 제시 / 오류 호출 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+"""
+    groups=[(label(a),summary["arms"][a]) for a in ARMS]
+    groups.extend((name,stats([e for e in d["episodes"] if e["task"]==k])) for k,name in NAMES.items())
+    for name,x in groups:
+        text+=f"| {name} | {x['episodes']} | {pct(x['success_rate'])} | {x['clean_successes']} | {pct(x['clean_success_rate'])} | {x['recovered_successes']} | {x['episodes']-x['successes']} | {x['tilt_hint_calls']} / {x['error_calls']} |\n"
     text+="""
+방식별 행과 과제별 행은 같은 결과를 두 관점에서 집계했다. 자세한 오류 정의와 즉시 실패 조건은 [채점 방법](METHODS.md)에서 확인할 수 있다.
+
 ## 시간과 토큰은 얼마나 들었나?
 
 평균 시간은 에피소드당 초 단위다. 경과 시간에는 모델 대기와 시뮬레이터 처리, 한도 확인이 포함된다. 실제 기기에서 다섯 과제를 동시에 돌려 각 실행 시간을 더하면 전체 작업 시간과 다르다.

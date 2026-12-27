@@ -237,6 +237,7 @@ footer a{font-weight:700}
   .scope{font-size:13px}.scope select{font-size:13px}
   footer span{display:none}
 }
+.recovered{background:#d58927}
 @media(max-width:420px){.narrow{display:inline}.nav-links{gap:10px}.nav .source svg{display:none}.progress{padding:12px}.spread{gap:4px 12px}.amount{gap:5px}}
 @media(max-width:360px){.nav-links a:first-child{display:none}.transport button{width:25px}.signals{gap:10px}.touch b{font-size:15px}.touch>div{font-size:12px}}
 @media print{body{background:white;color:black}.mast{background:white;color:black}.nav,.transport,.source-row,.downloads,.skip,footer{display:none}.eyebrow,.lead,.status,.amount b,.amount,.progress p{color:#253a43}.progress{background:white}.card,.task,.methods,.notes,.player{break-inside:avoid}.table-wrap{overflow:visible}td,th{padding:4px;font-size:11px}.tasks{display:grid}.task{width:auto;min-width:0}.chart-grid{display:block}.hero{padding-top:0}}
