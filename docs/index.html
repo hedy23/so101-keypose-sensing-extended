@@ -17,7 +17,7 @@
   <symbol id="out" viewBox="0 0 20 20"><path d="M5 15 15 5m-9 0h9v9" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="start" viewBox="0 0 20 20"><path d="M5 3.5 16 10 5 16.5z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></symbol>
   <symbol id="pause" viewBox="0 0 20 20"><path d="M6.7 4v12m6.6-12v12" stroke="currentColor" stroke-width="3.4"/></symbol>
-  <symbol id="next" viewBox="0 0 20 20"><path d="M5 4 13 10 5 16zm10 0v12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="svg-next" viewBox="0 0 20 20"><path d="M5 4 13 10 5 16zm10 0v12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
   <symbol id="download" viewBox="0 0 20 20"><path d="M10 3v10m-4-4 4 4 4-4m-10 5v3h12v-3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 <header class="mast">
@@ -61,9 +61,9 @@
             <p id="no-frame">프레임을 불러오는 중입니다.</p>
           </div>
           <div class="transport">
-            <button type="button" id="prev" title="이전 단계" aria-label="이전 단계" disabled><svg aria-hidden="true"><use href="#next"/></svg></button>
+            <button type="button" id="prev" title="이전 단계" aria-label="이전 단계" disabled><svg aria-hidden="true"><use href="#svg-next"/></svg></button>
             <button type="button" id="play" title="자동 재생" aria-label="자동 재생" disabled><svg aria-hidden="true"><use id="play-icon" href="#start"/></svg></button>
-            <button type="button" id="next" title="다음 단계" aria-label="다음 단계" disabled><svg aria-hidden="true"><use href="#next"/></svg></button>
+            <button type="button" id="next" title="다음 단계" aria-label="다음 단계" disabled><svg aria-hidden="true"><use href="#svg-next"/></svg></button>
             <input id="scrub" aria-label="동작 단계" type="range" min="0" max="1" value="0" disabled>
             <output id="step-count" for="scrub">—</output>
           </div>
