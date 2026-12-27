@@ -161,12 +161,13 @@ def stats(episodes):
     elapsed=sum(ep["elapsed_s"] for ep in episodes)
     sim=sum(ep["simulation_s"] for ep in episodes)
     active=[s for s in steps if s.get("block_turn",1)>1]
-    uninterrupted=[ep for ep in episodes if not ep.get("restored_calls",0)]
+    uninterrupted=[ep for ep in episodes if not ep.get("restored_calls",0) and not ep.get("standby_overlap",False)]
     clean_wall=[sum(s["wall_s"] for s in ep["steps"] if s["step"])
                 for ep in uninterrupted] if wall is not None else []
     return dict(episodes=len(episodes), successes=successes,
                 restored_calls=sum(ep.get("restored_calls",0) for ep in episodes),
-                resumed_episodes=len(episodes)-len(uninterrupted),
+                resumed_episodes=sum(bool(ep.get("restored_calls")) for ep in episodes),
+                interrupted_episodes=len(episodes)-len(uninterrupted),
                 median_uninterrupted_elapsed_s=median(ep["elapsed_s"] for ep in uninterrupted) if uninterrupted else None,
                 median_uninterrupted_model_s=round(median(clean_wall),4) if clean_wall else None,
                 error_calls=sum(s["had_error"] for s in steps),
@@ -313,7 +314,7 @@ def hint_followup(call,following):
     first=(nxt.get("keyposes") or [nxt])[0]
     tilt=first.get("tilt_deg")==deg
     same=tilt and bool(first.get("xyz_m")) and any(
-        first.get("xyz_m")==p.get("xyz_m") and first.get("roll_deg",0)==p.get("roll_deg",0)
+        first.get("xyz_m")==p.get("xyz_m") and first.get("roll_deg",-87.2)==p.get("roll_deg",-87.2)
         for p in (prev.get("keyposes") or [prev]))
     return dict(tilt_hint_deg=deg,next_tilt_match=tilt,next_pose_match=same)
 
@@ -420,6 +421,9 @@ def live_episodes(args, assets):
                 logs=records(folder / "turns.jsonl")
                 start=min(datetime.fromisoformat(logs[0]["submitted_utc"]).timestamp(),logs[0]["model_request_unix"])
                 end=datetime.fromisoformat(logs[-1]["finished_utc"]).timestamp()+logs[-1]["local_s"]
+                power_log=folder.parents[1]/".standby.json"
+                periods=read(power_log) if power_log.is_file() else []
+                overlap=any(start<w["end"] and end>w["start"] for w in periods)
                 for n, c in enumerate(logs, 1):
                     steps.append(live_step(n, c["result"], c, obs, images, plug=k == "plug"))
                     steps[-1].update(hint_followup(c,logs[n] if n<len(logs) else None))
@@ -436,10 +440,21 @@ def live_episodes(args, assets):
                           arm=arm, index=i, seed=int(sc["seed"]), hot=hot, outcome=r["outcome"],
                           manual_lock=manual,elapsed_s=round(end-start,4),
                           restored_calls=sum(s["restored"] for s in steps),
+                          standby_overlap=overlap,
                           success=r["outcome"] == "success", reason=reason(r["reason"]),
                           simulation_s=number(r["simulation_s"]), metrics=metrics(d["physical"]),
                           steps=steps, has_media=has_media)
                 ep.update(stats([ep]))
+                if k=="view":
+                    placement=folder.parents[1]/".placements"/(ep["id"]+".json")
+                    if placement.is_file():
+                        check=read(placement)
+                        if check["source_sha256"]!=hashlib.sha256((folder/"turns.jsonl").read_bytes()).hexdigest():
+                            raise ValueError("Can placement replay mismatch")
+                        distance=number(check["center_error_mm"])
+                        if distance is None or distance<0 or (ep["success"] and distance>10.000001):
+                            raise ValueError("Invalid can placement")
+                        ep["metrics"]["center_error_mm"]=distance
                 film=Path("films")/(ep["id"]+".mp4")
                 video=args.out/film
                 meta=video.with_suffix(".json")
@@ -490,7 +505,7 @@ def export_csv(data, out):
                 "continued_cache_fraction","tokens_per_success","error_calls","tilt_hint_calls",
                 "error_episodes","clean_successes","recovered_successes","clean_success_rate",
                 "recovered_success_rate","recovery_rate","restored_calls","resumed_episodes",
-                "median_uninterrupted_elapsed_s","median_uninterrupted_model_s",
+                "interrupted_episodes","median_uninterrupted_elapsed_s","median_uninterrupted_model_s",
                 "next_tilt_matches","next_pose_matches"]
     group_keys = ["scope", "group", "arm"]
     csv_file(out / CSV["summary"], group_keys + measures,
@@ -502,7 +517,7 @@ def export_csv(data, out):
     info = ["id", "scene", "task", "level", "arm", "index", "seed", "hot", "manual_lock"]
     eps = data["episodes"]
     csv_file(out / CSV["episodes"],
-             info + ["outcome", "success", "reason", "simulation_s", "has_media","film","fps"] + measures + sorted(PHYSICAL - {"manual_lock"}),
+             info + ["outcome", "success", "reason", "simulation_s", "has_media","film","fps","standby_overlap"] + measures + sorted(PHYSICAL - {"manual_lock"}),
              ({**ep, **ep["metrics"]} for ep in eps))
 
     def step_rows():

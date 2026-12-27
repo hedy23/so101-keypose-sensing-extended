@@ -1,6 +1,7 @@
 """Update the public research tables from a single verified snapshot."""
 from pathlib import Path
 from collections import Counter,defaultdict
+from statistics import median
 import argparse,csv,json,hashlib,wave,re
 from export_study import ARMS, LEVELS, write_atomic, stats, compact
 from scenes import schedule
@@ -18,6 +19,26 @@ def label(a):return "A′" if a=="AP" else a
 def score(s):return f"{s['successes']}/{s['episodes']}" if s["episodes"] else "—"
 def read(f):return json.loads(f.read_bytes())
 def write(path,text): write_atomic(path,text.encode("utf-8"))
+
+def physics(episodes):
+    rows=[
+        ("battery","고온 배터리 양면 파지 상승 높이","bilateral_lift_mm","mm"),
+        ("window","가열 시 최초 침지 수온","first_entry_C","°C"),
+        ("window","가열 시 최장 연속 침지","longest_dip_s","초"),
+        ("view","캔과 트레이 중심의 수평 거리","center_error_mm","mm"),
+        ("valve","밸브 최종 회전각","turn_final_deg","°"),
+        ("valve","두 버튼을 함께 누른 시간","hold_s","초"),
+        ("plug","플러그 최종 삽입 깊이","depth_below_rim_mm","mm"),
+        ("plug","플러그와 소켓의 중심 거리","center_error_mm","mm"),
+    ]
+    table="\n## 목표에 얼마나 가까웠나?\n\n성공했고 측정값이 있는 장면에서 다섯 방식을 합산했다. 시험지는 가열한 경우만 포함했다. 캔의 중심 오차는 기록된 명령을 재생해 검증한 값이다.\n\n"
+    table+="| 측정값 | 단위 | 표본 수 | 최솟값 | 중앙값 | 최댓값 |\n|---|---|---:|---:|---:|---:|\n"
+    for task,name,key,unit in rows:
+        vals=[e["metrics"][key] for e in episodes if e["task"]==task and e["success"]
+              and (task!="window" or e["hot"]) and e["metrics"].get(key) is not None]
+        if not vals:continue
+        table+=f"| {name} | {unit} | {len(vals)} | {min(vals):.2f} | {median(vals):.2f} | {max(vals):.2f} |\n"
+    return table
 
 def check(data,root):
     manifest=read(root/"manifest.json")
@@ -43,6 +64,18 @@ def check(data,root):
             m=e["metrics"]
             assert m["audio_received_s"] and m["latched"] and m["depth_below_rim_mm"]>=12
             assert m["click_count"]==(1 if e["manual_lock"] else 2)
+        if e["success"]:
+            m=e["metrics"]
+            if e["task"]=="view":
+                assert m["bilateral_lift_s"]>=.09999 and m["lift_mm"]>=11.99999
+                if len(ids)==250:assert m["center_error_mm"]<=10.000001
+            if e["task"]=="battery":
+                assert m["bilateral_lift_mm"]>=9.99999 and m["other_lift_mm"]<=5.00001
+            if e["task"]=="valve":
+                assert m["turn_final_deg"]>=43.99999 and m["hold_s"]>=.14999
+            if e["task"]=="window":
+                if e["hot"]:assert m["first_entry_C"]>=34 and m["longest_dip_s"]>=.49999
+                else:assert m.get("first_entry_s") is None
     summary=data["summary"]["all"]
     with (DOCS/"steps.csv").open(encoding="utf-8-sig",newline="") as f:rows=[x for x in csv.DictReader(f) if int(x["step"])]
     assert len(rows)==summary["calls"]
@@ -134,18 +167,18 @@ def report(root,stage):
     for a in ARMS:
         x=summary["arms"][a]
         text+=f"| {label(a)} | {score(x)} | {pct(x['success_rate'])} | {x['calls']} | {sec(x['mean_elapsed_s'])} | {sec(x['mean_model_s'])} | {sec(x['mean_sim_s'])} | {fmt(x['total_tokens'])} | {pct(x['cache_fraction'])} |\n"
-    if all_["resumed_episodes"]:
+    if all_["interrupted_episodes"]:
         text+=f"""
 ### 중단 시간을 제외한 속도 비교
 
-위 평균에는 PC 대기 모드와 한도 조회 중단으로 인한 대기 시간이 포함돼 있다. 중단 후 이어서 실행한 {all_['resumed_episodes']}회에서 {all_['restored_calls']}개 응답을 복원했다. 각 응답의 토큰은 한 번만 집계했다. 아래는 복원한 에피소드를 제외한 중앙값이다. 모든 성공률과 토큰 합계에는 복원한 에피소드도 포함했다.
+위 평균에는 PC 대기 모드와 한도 조회 중단으로 인한 대기 시간이 포함돼 있다. 아래 중앙값에서는 대기 모드와 겹치거나 저장된 응답을 복원한 {all_['interrupted_episodes']}회를 제외했다. 이 중 {all_['resumed_episodes']}회에서 {all_['restored_calls']}개 응답을 복원했다. 성공률과 토큰 합계에는 모든 에피소드를 포함하며 각 응답은 한 번만 센다.
 
-| 방식 | 중단 없이 완료 | 복원 후 완료 | 경과 시간 중앙값(초) | 모델 대기 중앙값(초) |
+| 방식 | 중단 없이 완료 | 대기 또는 복원 | 경과 시간 중앙값(초) | 모델 대기 중앙값(초) |
 |---|---:|---:|---:|---:|
 """
         for a in ARMS:
             x=summary["arms"][a]
-            text+=f"| {label(a)} | {x['episodes']-x['resumed_episodes']} | {x['resumed_episodes']} | {sec(x['median_uninterrupted_elapsed_s'])} | {sec(x['median_uninterrupted_model_s'])} |\n"
+            text+=f"| {label(a)} | {x['episodes']-x['interrupted_episodes']} | {x['interrupted_episodes']} | {sec(x['median_uninterrupted_elapsed_s'])} | {sec(x['median_uninterrupted_model_s'])} |\n"
     text+="""
 ### 같은 장면에서 다섯 방식을 모두 실행한 결과
 
@@ -160,7 +193,19 @@ def report(root,stage):
     reasons=Counter(r["reason"] for r in d["episodes"] if not r["success"])
     if reasons:
         text+="\n**실패와 호출 제한 종료**　"+" · ".join(f"\x60{k}\x60 {n}건" for k,n in reasons.most_common())+"\n"
+        text+="\n| 실패한 장면 | 방식 | 종료 사유 | 호출 수 | 오류 수 |\n|---|---|---|---:|---:|\n"
+        for e in d["episodes"]:
+            if e["success"]:continue
+            why="호출 한도" if e["reason"]=="call_limit" else e["reason"]
+            text+=f"| [{NAMES[e['task']]} {e['index']+1:02}]({PAGE}?case={e['id']}#explore) | {label(e['arm'])} | {why} | {e['calls']} | {e['error_calls']} |\n"
+    text+=physics(d["episodes"])
     text+="""
+## 성공률을 해석할 때
+
+배터리 트레이와 시험지 컵의 좌표를 알려줬고 가열 조건은 10초 동안 유지된다. 밸브의 50° 지점에는 기계적 멈춤이 있다. 모델은 손목 정렬 각도, 체결음의 주파수와 간격을 안내받았다. 플러그가 정렬되면 핀과 소켓 사이에 방향별로 한쪽당 4 mm의 여유가 있다. 잘못된 자세에 대한 대체 각도 안내와 여러 번의 판단 기회도 제공했다.
+
+이 조건에서 성공률이 비슷할 때는 같은 장면의 호출 수와 시간, 성공당 토큰을 함께 살펴보는 편이 좋다. 안내를 제거한 대조군이나 실물 시험이 없으므로 어느 요인이 성공률을 얼마나 높였는지 판단할 수 없다.
+
 ## 실행 기록
 
 - [전체·과제·방식·조건별 집계](docs/summary.csv)와 [장면별 판정과 물리량](docs/episodes.csv)

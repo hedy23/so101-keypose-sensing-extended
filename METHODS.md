@@ -43,7 +43,7 @@
 
 웹의 누적 성공률은 선택한 범위 안에서 성공했고 총 호출 수가 슬라이더 값 이하인 에피소드 수를 그 범위의 전체 완료 수로 나눈 사후 집계다. 초기 화면의 20회는 탐색용 기준이다. 실제로 예산이 줄어들 경우 모델이 다른 경로를 택할 가능성은 측정하지 않았다.
 
-각도 안내 직후의 명령도 비교한다. `tilt_hint_deg`는 제시된 기울기다. 바로 다음 호출의 첫 자세가 그 값을 명시하면 `next_tilt_match`로 센다. 그 자세의 XYZ와 손목 회전이 직전 명령에 들어 있던 자세 중 하나와도 정확히 같으면 `next_pose_match`로 센다. 손목 회전 생략 시 기본값은 0°다. 그리퍼 간격은 비교하지 않는다. 중간에 센서를 요청하거나 다음 호출이 없으면 일치로 세지 않는다. 직전 명령에 자세가 여러 개면 어느 자세가 거부됐는지는 이 비교만으로 특정할 수 없다.
+각도 안내 직후의 명령도 비교한다. `tilt_hint_deg`는 제시된 기울기다. 바로 다음 호출의 첫 자세가 그 값을 명시하면 `next_tilt_match`로 센다. 그 자세의 XYZ와 손목 회전이 직전 명령에 들어 있던 자세 중 하나와도 정확히 같으면 `next_pose_match`로 센다. 손목 회전 생략 시 기본값은 −87.2°다. 그리퍼 간격은 비교하지 않는다. 중간에 센서를 요청하거나 다음 호출이 없으면 일치로 세지 않는다. 직전 명령에 자세가 여러 개면 어느 자세가 거부됐는지는 이 비교만으로 특정할 수 없다.
 
 ## 추론과 캐시
 
@@ -80,12 +80,16 @@ python -X utf8 bench/campaign.py --repo "$repo" --out runs/test --live
 ~~~
 
 - 매 판단 직전 주간 잔여율을 확인한다. 40% 이하이거나 조회를 끝내지 못하면 공통 정지 파일을 만들고 새 호출을 중단한다. 이미 시작한 판단은 저장한다. 중단 후 자동 재개하지 않는다. PC 대기 모드에 따른 첫 조회 오류 이후, 일시적인 통신 오류에는 모델 호출을 보류하고 잔여율 조회만 최대 네 번 더 시도하도록 보완했다.
-- 저장 응답은 원문의 명령 키 순서까지 복원한다. `steps.csv`의 `restored`가 참인 호출과 `episodes.csv`의 `restored_calls`가 양수인 에피소드를 확인할 수 있다. 모델 대기 시간은 각 호출의 실제 응답 대기 시간이므로 장치가 대기 모드에 머문 시간이 섞일 수 있다. `median_uninterrupted_elapsed_s`와 `median_uninterrupted_model_s`는 복원한 에피소드를 제외한 중앙값으로, 과제별 비교에도 사용한다.
+- 저장 응답은 원문의 명령 키 순서까지 복원한다. `steps.csv`의 `restored`가 참인 호출과 `episodes.csv`의 `restored_calls`가 양수인 에피소드를 확인할 수 있다. 모델 대기 시간은 각 호출의 실제 응답 대기 시간이므로 장치가 대기 모드에 머문 시간이 섞일 수 있다.
+- `median_uninterrupted_elapsed_s`와 `median_uninterrupted_model_s`는 응답을 복원했거나 PC 대기 모드와 겹친 에피소드를 제외한 중앙값이다. Windows 전원 이벤트 506과 507로 대기 구간을 확인했다. 내보낼 때는 실행 폴더의 선택 파일 `.standby.json`에 각 구간의 시작과 종료를 유닉스 초 단위의 `start`, `end`로 적어 배열로 저장한다. 공개 데이터에는 구간 자체를 제외하고 겹침 여부만 `standby_overlap`으로 표시한다. `interrupted_episodes`는 두 조건 중 하나라도 해당하면 1이다.
 - 실행 폴더의 `.receipts`에는 판단별 기록을 저장한다. 같은 명령으로 복구하면 입력, 이미지, 스키마, 모델 설정 해시가 일치하는 명령만 복원한다. 정지 파일이 있는 경우 중단 원인과 잔여 한도를 확인한 뒤 재개를 결정한다.
 - 실행 중 Windows 자동 절전 방지를 요청한다. 명시적인 절전, 최대 절전이나 전원 차단 중에는 계산할 수 없다.
 - [웹 페이지](https://hedy23.github.io/so101-thermal-touch/)는 마지막으로 게시한 집계다. 로컬 모니터는 `python -X utf8 bench/monitor.py runs/test`로 연다.
 
+캔의 원래 채점기는 고온 캔의 최종 중심과 트레이 바닥 중심의 수평 거리로 통과 여부를 검사한다. 거리 자체는 초기 결과 파일에 없으므로 `audit_can.py`에서 같은 명령을 오프라인으로 다시 재생해 mm 단위로 저장한다. 각 호출 전후 가상 시간, 들어 올린 높이와 양면 파지 시간, 판정 및 원본 기록 해시를 대조한다. `episodes.csv`의 `center_error_mm`는 캔 과제에서는 이 거리, 플러그에서는 소켓과의 정렬 오차다. 모델 호출과 성적은 추가하지 않는다.
+
 ~~~powershell
+python -X utf8 bench/audit_can.py --repo "$repo" --root runs/test
 python -X utf8 bench/export_study.py --out docs --live runs/test --controls controls.jsonl --smoke smoke --controls-media gallery --replays 10 --width 480 --quality 78
 Copy-Item gallery/*.wav docs
 python -X utf8 bench/report.py runs/test

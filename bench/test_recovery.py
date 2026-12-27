@@ -23,6 +23,8 @@ class Recovery(unittest.TestCase):
         self.assertTrue(hint_followup(call,{"action":pose})["next_pose_match"])
         self.assertFalse(hint_followup(call,{"action":dict(pose,roll_deg=0)})["next_pose_match"])
         self.assertFalse(hint_followup(call,{"action":{"keyposes":[{},pose]}})["next_tilt_match"])
+        call["action"]["keyposes"][0].pop("roll_deg")
+        self.assertTrue(hint_followup(call,{"action":dict(pose,roll_deg=-87.2)})["next_pose_match"])
 
     def test_partition_and_rates(self):
         hint="Same XYZ/roll is reachable at tilt_deg=5. Arm stationary."
@@ -43,3 +45,7 @@ class Recovery(unittest.TestCase):
         self.assertEqual((r["episodes"],r["resumed_episodes"],r["restored_calls"]),(2,1,1))
         self.assertEqual((r["wall_s"],r["elapsed_s"],r["total_tokens"]),(3,1001,42))
         self.assertEqual((r["median_uninterrupted_model_s"],r["median_uninterrupted_elapsed_s"]),(1,2))
+        sleeping=dict(episode(False,[None]),standby_overlap=True,elapsed_s=600)
+        both=stats([paused,sleeping])
+        self.assertEqual((both["resumed_episodes"],both["interrupted_episodes"]),(1,2))
+        self.assertIsNone(both["median_uninterrupted_model_s"])

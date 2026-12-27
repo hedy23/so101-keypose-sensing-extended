@@ -449,10 +449,10 @@
     times.append(table(["방식","평균 호출 수","평균 경과 시간","평균 모델 시간","평균 시뮬레이션 시간","호출당 모델 시간","캐시 적중 호출"],
       arms.map(a=>{const v=stats(a);return v.episodes?[label(a),num(v.avg_calls,1),...[v.mean_elapsed_s,v.mean_model_s,v.mean_sim_s,v.mean_call_s].map(x=>field(x,"초",2)),num(v.calls_with_cache)+" / "+num(v.calls)]:[label(a),...Array(6).fill("—")]})));
     results.append(times);
-    if(group.some(v=>v.resumed_episodes)){
-      const uninterrupted=card("중단 없이 완료한 실험의 중앙값","위 평균에는 PC 대기 모드 등으로 중단된 시간도 들어 있습니다. 아래 시간 비교에서만 저장한 응답을 복원한 에피소드를 제외했습니다. 성공률과 토큰 사용량에는 모두 포함됩니다.");
-      uninterrupted.append(table(["방식","중단 없이 완료","복원 후 완료","경과 시간 중앙값","모델 대기 중앙값"],
-        arms.map(a=>{const v=stats(a);return v.episodes?[label(a),num(v.episodes-v.resumed_episodes),num(v.resumed_episodes),field(v.median_uninterrupted_elapsed_s,"초",1),field(v.median_uninterrupted_model_s,"초",1)]:[label(a),...Array(4).fill("—")]})));
+    if(group.some(v=>v.interrupted_episodes)){
+      const uninterrupted=card("중단 없이 완료한 실험의 중앙값","아래 시간 비교에서만 PC 대기 모드와 겹치거나 저장한 응답을 복원한 에피소드를 제외했습니다. 위 평균, 성공률과 토큰 사용량에는 모두 포함됩니다.");
+      uninterrupted.append(table(["방식","중단 없이 완료","대기 또는 복원","경과 시간 중앙값","모델 대기 중앙값"],
+        arms.map(a=>{const v=stats(a);return v.episodes?[label(a),num(v.episodes-v.interrupted_episodes),num(v.interrupted_episodes),field(v.median_uninterrupted_elapsed_s,"초",1),field(v.median_uninterrupted_model_s,"초",1)]:[label(a),...Array(4).fill("—")]})));
       results.append(uninterrupted);
     }
     const usage=card("센서별 요청과 전달","각 칸은 명시적 요청 수 / 전달 수입니다. 자동 관측도 전달에 포함합니다. 양쪽 촉각은 센서 하나로 셉니다.");
