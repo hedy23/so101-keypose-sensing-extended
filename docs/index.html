@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d2029">
+  <meta name="description" content="SO-101 로봇의 다섯 가지 온도·촉각·청각 과제에서 센서를 요청하는 방식과 한 번에 계획하는 자세 수를 비교합니다.">
+  <title>온도와 촉각, 소리로 움직이는 로봇 · SO-101</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./data.js"></script>
+  <script defer src="./study.js"></script>
+</head>
+<body>
+<a href="#explore" class="skip">시뮬레이션으로 이동</a>
+<svg class="svg-lib" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 38 38"><path d="M5 6v11l9 6m19-17v11l-9 6M9 4v10l5 3m15-13v10l-5 3M9 31h20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="11" r="3" fill="currentColor"/></symbol>
+  <symbol id="out" viewBox="0 0 20 20"><path d="M5 15 15 5m-9 0h9v9" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="start" viewBox="0 0 20 20"><path d="M5 3.5 16 10 5 16.5z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></symbol>
+  <symbol id="pause" viewBox="0 0 20 20"><path d="M6.7 4v12m6.6-12v12" stroke="currentColor" stroke-width="3.4"/></symbol>
+  <symbol id="next" viewBox="0 0 20 20"><path d="M5 4 13 10 5 16zm10 0v12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="download" viewBox="0 0 20 20"><path d="M10 3v10m-4-4 4 4 4-4m-10 5v3h12v-3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+<header class="mast">
+  <nav class="wrap nav" aria-label="주요 메뉴">
+    <a class="brand" href="./"><svg aria-hidden="true"><use href="#mark"/></svg>SO-101 <span>Thermal &amp; Touch</span></a>
+    <div class="nav-links">
+      <a href="#explore">시뮬레이션</a><a href="#study">결과 비교</a><a href="#method">실험 방법</a>
+      <a href="https://github.com/hedy23/so101-thermal-touch" class="source">GitHub<svg aria-hidden="true"><use href="#out"/></svg></a>
+    </div>
+  </nav>
+  <div class="wrap hero">
+    <div class="introduction">
+      <p class="eyebrow"><i></i> SO-101 &nbsp; / &nbsp; MUJOCO &nbsp; / &nbsp; 온도 · 촉각 · 청각</p>
+      <h1>로봇은 언제 다시<br class="narrow"> 관측해야 할까?</h1>
+      <p class="lead">열화상으로 대상을 찾고, 손끝으로 힘을 조절하고, 소리로 잠금 방식을 구분합니다. 센서를 읽는 시점과 한 번에 계획하는 자세 수에 따라 성공률과 토큰 사용량이 어떻게 달라지는지 비교합니다.</p>
+    </div>
+    <aside class="progress" aria-label="본실험 집계 상황">
+      <div class="spread"><strong>본실험 에피소드</strong><span class="status" id="status">집계 확인 중</span></div>
+      <div class="amount"><b id="completed">—</b> <span>/ <span id="target">250</span></span></div>
+      <progress id="progress" max="250" aria-label="본실험 에피소드 집계"></progress>
+      <p id="plan">5개 과제 × 과제당 10장면 × 5개 방식</p>
+    </aside>
+  </div>
+</header>
+<noscript><p class="wrap caution">시뮬레이션과 표를 보려면 브라우저에서 JavaScript를 켜 주세요.</p></noscript>
+<main class="wrap">
+  <p class="caution" role="status" id="notice" hidden></p>
+  <section id="explore">
+    <div class="section-title"><h2>과제별 시뮬레이션</h2><span>과제를 선택해 동작과 센서 기록을 살펴보세요.</span></div>
+    <div class="tasks" id="tasks" role="group" aria-label="시뮬레이션 과제"></div>
+    <article class="player" id="player">
+      <div class="player-head">
+        <div class="source-row" id="sources" role="group" aria-label="재생 기록 선택"></div>
+        <label class="case-select" id="case-label" hidden>장면 <select id="cases"></select></label>
+        <span class="case-ref" id="case-ref"></span>
+      </div>
+      <div class="body-grid">
+        <div class="timeline">
+          <div class="stage">
+            <img alt="" id="frame" hidden>
+            <p id="no-frame">프레임을 불러오는 중입니다.</p>
+          </div>
+          <div class="transport">
+            <button type="button" id="prev" title="이전 단계" aria-label="이전 단계" disabled><svg aria-hidden="true"><use href="#next"/></svg></button>
+            <button type="button" id="play" title="자동 재생" aria-label="자동 재생" disabled><svg aria-hidden="true"><use id="play-icon" href="#start"/></svg></button>
+            <button type="button" id="next" title="다음 단계" aria-label="다음 단계" disabled><svg aria-hidden="true"><use href="#next"/></svg></button>
+            <input id="scrub" aria-label="동작 단계" type="range" min="0" max="1" value="0" disabled>
+            <output id="step-count" for="scrub">—</output>
+          </div>
+          <div class="frame-label"><span id="action"></span><span id="time"></span></div>
+        </div>
+        <div class="inspector">
+          <p id="mode-label" class="mode-label"></p>
+          <h3 id="task-title"></h3>
+          <p id="goal"></p>
+          <p class="outcome" id="outcome" hidden></p>
+          <div class="signals">
+            <div class="thermal">
+              <span class="field">열화상</span>
+              <div><img alt="현재 단계 열화상" id="thermal" hidden><span id="no-thermal">기록 없음</span></div>
+              <div class="thermal-range"><span>18 °C</span><i></i><span>38 °C</span></div>
+            </div>
+            <div class="touch">
+              <span class="field">손가락 압축력</span>
+              <div><span>왼쪽</span><b id="touch-l">—</b></div>
+              <div><span>오른쪽</span><b id="touch-r">—</b></div>
+              <p id="touch-note"></p>
+            </div>
+          </div>
+          <div id="step-readout"></div>
+          <details class="raw"><summary>이 단계의 명령과 관측</summary><div id="step-log"></div></details>
+        </div>
+      </div>
+      <section class="audio-box" id="audio-box" aria-labelledby="audio-title" hidden>
+        <div class="audio-desc">
+          <h3 id="audio-title">소리로 구분하는 잠금 방식</h3>
+          <p>관측 시점 직전 1.5초의 소리를 스펙트로그램으로 표시합니다. 아래는 두 조건을 비교하는 시뮬레이션 음원입니다.</p>
+        </div>
+        <div class="samples">
+          <div><b id="one-click">딸깍 1회 · 수동 잠금</b><p>양쪽 패드로 한 번 더 조입니다.</p><audio controls preload="none" src="./manual.wav" aria-labelledby="one-click"></audio></div>
+          <div><b id="two-clicks">딸깍 2회 · 자동 잠금</b><p>더 조이지 않고 바로 놓습니다.</p><audio controls preload="none" src="./auto.wav" aria-labelledby="two-clicks"></audio></div>
+        </div>
+        <figure id="spectrum" hidden><img id="spectrum-img" alt="선택한 단계의 스펙트로그램"><figcaption>현재 단계에서 기록한 소리의 시간별 주파수 분포</figcaption></figure>
+      </section>
+      <div class="physics" id="physics" hidden></div>
+      <p class="player-note" id="player-note"></p>
+    </article>
+    <details id="checks" class="checks" hidden><summary id="check-title">검증용 제어기 기록</summary><div id="check-body"></div></details>
+  </section>
+  <section id="study">
+    <div class="section-title"><h2>다섯 방식의 본실험 결과</h2><label class="scope">집계 범위 <select id="scope"></select></label></div>
+    <div id="results" aria-live="polite"></div>
+    <div id="downloads" class="downloads" hidden></div>
+  </section>
+  <section id="method">
+    <div class="section-title"><h2>실험 방법</h2><a href="https://github.com/hedy23/so101-thermal-touch/tree/main/bench">실험 코드 <svg aria-hidden="true"><use href="#out"/></svg></a></div>
+    <div class="methods" id="methods"></div>
+    <dl class="notes">
+      <div><dt>모델 설정</dt><dd id="model-info"></dd></div>
+      <div><dt>공정한 비교</dt><dd>각 장면은 다섯 방식에서 같은 초기 상태로 시작합니다. 방식별 실행 순서는 순환합니다. 시험지 과제는 가열과 비가열 장면을 짝지어 구성합니다.</dd></div>
+      <div><dt>센서와 채점</dt><dd>좌·우 외부 RGB, 손목 RGB, 깊이, 열화상, 양손 촉각, 소리까지 7개 스킬이 있습니다. 성공 여부는 실제 시뮬레이션에서 물체의 상태와 작업 결과로 판단합니다.</dd></div>
+      <div><dt>소리와 판정</dt><dd>삽입 뒤 물체를 쥔 상태에서 0.15~1.49초 사이에 소리를 관측해야 합니다. 모델에는 48 kHz 합성 마이크 신호를 스펙트로그램으로 전달합니다. 수동과 자동 장면은 같은 위치와 센서 잡음을 공유합니다.</dd></div>
+      <div><dt>캐시와 토큰</dt><dd>한 장면의 한 방식 안에서 최대 8회 판단까지 대화를 유지하고 새 관측만 추가합니다. 다음 세션에는 최근 5회와 센서별 마지막 표본을 전달합니다. 캐시 비율은 전체 입력 중 캐시된 토큰의 비중입니다. 총토큰은 입력과 출력의 합이며 캐시된 입력은 한 번만 셉니다.</dd></div>
+      <div><dt>해석할 때</dt><dd>난이도는 설계 단계에서 붙인 예상 등급입니다. 과제별로 난이도를 하나씩 배정해 쉬운 과제 2개가 계획의 40%를 차지합니다. 난이도만의 영향을 분석하려면 같은 과제를 여러 난이도로 비교해야 합니다.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer class="wrap"><a href="https://hedy23.github.io/so101-keypose-sensing/">← 기존 SO-101 연구</a><span>온도·촉각·청각 조작 연구 &nbsp; / &nbsp; MuJoCo</span><a href="https://github.com/hedy23/so101-thermal-touch">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a></footer>
+</body>
+</html>

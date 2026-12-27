@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.log
+*.err
+*.tmp
+*.jsonl
+runs/
+study/
+docs/five_tasks.html
+.receipts/
+.partial/
+.transport/
+.unverified/

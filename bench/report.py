@@ -1,0 +1,138 @@
+"""Update the public research tables from a single verified snapshot."""
+from pathlib import Path
+from collections import Counter,defaultdict
+import argparse,csv,json,math,io,hashlib,wave
+from export_study import ARMS, LEVELS, write_atomic, stats, compact
+from scenes import schedule
+from PIL import Image
+
+NAMES=dict(zip(LEVELS,["고온 배터리 선별","온도 반응 시험지 침지","가려진 고온 캔 이송","고온 밸브 차단","체결음을 듣고 플러그 잠그기"]))
+PAGE="https://hedy23.github.io/so101-thermal-touch/"
+BASE=Path(__file__).resolve().parents[1]
+DOCS=BASE/"docs"
+
+def fmt(n):return "—" if n is None else f"{n:,.0f}"
+def pct(n):return "—" if n is None else f"{n:.2%}"
+def sec(n):return "—" if n is None else f"{n:.1f}"
+def label(a):return "A′" if a=="AP" else a
+def score(s):return f"{s['successes']}/{s['episodes']}" if s["episodes"] else "—"
+def read(f):return json.loads(f.read_bytes())
+def write(path,text): write_atomic(path,text.encode("utf-8"))
+
+def check(data,root):
+    manifest=read(root/"manifest.json")
+    assert manifest["cases"]==json.loads(compact([s.manifest() for s in schedule("test",10)]))
+    assert manifest["model"]=="gpt-6.3-astra" and manifest["effort"]=="ultra"
+    assert len(data["tasks"])==5 and all(t["steps"] for t in data["tasks"])
+    assert len(data["controls"])==22 and all(c["success"]!=c["negative"] for c in data["controls"])
+    ids={e["id"] for e in data["episodes"]}
+    assert len(ids)==data["completed"] and len(ids)<=250
+    for e in data["episodes"]:
+        assert e["calls"]==len(e["steps"])-1
+        assert e["outcome"] in ("success","failed","timeout")
+        assert e["input_tokens"]==e["cached_input_tokens"]+e["uncached_input_tokens"]
+        assert e["total_tokens"]==e["input_tokens"]+e["output_tokens"]
+        assert e["reasoning_tokens"]<=e["output_tokens"]
+        assert e["elapsed_s"]>0 and 0<=e["cache_fraction"]<=1
+        if e["task"]=="plug" and e["success"]:
+            m=e["metrics"]
+            assert m["audio_received_s"] and m["latched"] and m["depth_below_rim_mm"]>=12
+            assert m["click_count"]==(1 if e["manual_lock"] else 2)
+    summary=data["summary"]["all"]
+    with (DOCS/"steps.csv").open(encoding="utf-8-sig",newline="") as f:rows=[x for x in csv.DictReader(f) if int(x["step"])]
+    assert len(rows)==summary["calls"]
+    assert sum(int(x["total_tokens"]) for x in rows)==(summary["total_tokens"] or 0)
+    for x in [*data["tasks"],*data["episodes"]]:
+        for s in x["steps"]:
+            for k in ("frame","thermal","audio"):
+                if s.get(k):
+                    p=DOCS/s[k]
+                    assert p.parent==DOCS/"assets" and p.is_file() and p.stat().st_size>0
+    for name in ("manual","auto"):
+        with wave.open(str(DOCS/(name+".wav"))) as f:assert f.getframerate()==48000 and f.getnframes()==72000
+    public={k:manifest[k] for k in ("model","effort","block","history","mujoco","numpy","PIL","gripper","hashes","cases","cli_version","profile_source")}
+    write(BASE/"protocol.json",json.dumps(public,ensure_ascii=False,indent=2)+"\n")
+    for path in [*DOCS.glob("*.csv"),DOCS/"data.js",BASE/"protocol.json"]:
+        s=path.read_text(encoding="utf-8-sig").lower()
+        assert not any(x in s for x in ("c:\\","c:/users","/users/","/home/","openai_api_key","authorization:","ghp_","github_pat_","chatgpt-account-id"))
+
+def report(root,stage):
+    raw=(DOCS/"data.js").read_text(encoding="utf-8")
+    d=json.loads(raw.removeprefix("window.FIVE_STUDY=").strip().removesuffix(";"))
+    check(d,root)
+    summary=d["summary"]
+    all_=summary["all"]
+    done=len(d["episodes"])
+    pair=summary["paired"]["A"]["episodes"]
+    status="완료" if done==250 else ("중간 결과 · 실행 중지" if stage=="paused" else "중간 결과")
+    if done==250:
+        assert pair==50 and all(s["episodes"]==50 for s in summary["arms"].values())
+    text=f"""# SO-101 · 온도와 촉각, 소리로 움직이는 로봇
+
+**{status} · {done}/250회**　[시뮬레이션과 그래프]({PAGE}) · [실측표]({PAGE}#study) · [플러그 체결음 두 종류 듣기]({PAGE}?task=plug#explore) · [재현 방법](METHODS.md)
+
+로봇은 언제 모든 센서를 보고, 언제 필요한 신호만 요청하면 될까? GPT-6.3 Astra **Ultra**가 MuJoCo에서 같은 장면을 다섯 가지 방식으로 조작한다. 다섯 과제에 각각 10장면을 배정했다. [이전 연구](https://github.com/hedy23/so101-keypose-sensing)와 별도로 새로 실행했다.
+
+완료한 **{done}회 중 {all_['successes']}회 성공**했다. 모델이 판단한 횟수는 {fmt(all_['calls'])}회, 총 사용량은 {fmt(all_['total_tokens'])}토큰이다. 입력 {fmt(all_['input_tokens'])}토큰 중 {fmt(all_['cached_input_tokens'])}토큰({pct(all_['cache_fraction'])})에 캐시가 적용됐다. 각 방식으로 모두 실행한 장면은 **{pair}/50개**다.
+
+"""
+    if done<250:text+="완료한 에피소드만 집계했다. 아직 방식마다 과제 구성이 다를 수 있어 전체 순위를 매기지 않는다. 미완료와 실행 오류는 과제 실패에 넣지 않는다.\n\n"
+    text+="""## 어느 과제에서 성공했나?
+
+칸마다 성공 횟수와 완료 횟수를 표시한다. 과제 이름을 누르면 시뮬레이션과 센서 기록을 볼 수 있다.
+
+| 과제 | 난이도 | A | C | E | A′ | F |
+|---|---|---:|---:|---:|---:|---:|
+"""
+    for k,name in NAMES.items():
+        level=["","쉬움","중간","중상","상"][LEVELS[k]]
+        text+=f"| [{name}]({PAGE}?task={k}#explore) | {level} | "+" | ".join(score(summary["tasks"][k][a]) for a in ARMS)+" |\n"
+    text+="\n| 같은 배치의 두 조건 | A | C | E | A′ | F |\n|---|---:|---:|---:|---:|---:|\n"
+    for task,k,title in [("window","hot","시험지 · 가열"),("window","dry","시험지 · 비가열"),("plug","manual","딸깍 1회 · 추가 압착"),("plug","auto","딸깍 2회 · 즉시 해제")]:
+        text+=f"| {title} | "+" | ".join(score(summary[task][k][a]) for a in ARMS)+" |\n"
+    text+="""
+## 시간과 토큰은 얼마나 들었나?
+
+평균 시간은 에피소드당 초 단위다. 경과 시간에는 모델 대기와 시뮬레이터 처리, 한도 확인이 포함된다. 실제 기기에서 다섯 과제를 동시에 돌려 각 실행 시간을 더하면 전체 작업 시간과 다르다.
+
+| 방식 | 성공 | 성공률 | 호출 합계 | 평균 경과 | 평균 모델 대기 | 평균 가상 시간 | 총토큰 | 캐시 입력 비율 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+"""
+    for a in ARMS:
+        x=summary["arms"][a]
+        text+=f"| {label(a)} | {score(x)} | {pct(x['success_rate'])} | {x['calls']} | {sec(x['mean_elapsed_s'])} | {sec(x['mean_model_s'])} | {sec(x['mean_sim_s'])} | {fmt(x['total_tokens'])} | {pct(x['cache_fraction'])} |\n"
+    text+="""
+### 같은 장면에서 다섯 방식을 모두 실행한 결과
+
+실패와 호출 제한 종료도 포함한다. 성공당 토큰은 이 장면들의 총토큰을 성공 수로 나눴다. 성공이 없으면 계산하지 않는다.
+
+| 방식 | 성공 | 입력 | 캐시 입력 | 비캐시 입력 | 출력 | 성공당 토큰 | 캐시 적중 호출 / 전체 호출 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+"""
+    for a in ARMS:
+        x=summary["paired"][a]
+        text+=f"| {label(a)} | {score(x)} | "+" | ".join(fmt(x[k]) for k in ("input_tokens","cached_input_tokens","uncached_input_tokens","output_tokens","tokens_per_success"))+f" | {x['calls_with_cache']} / {x['calls']} |\n"
+    reasons=Counter(r["reason"] for r in d["episodes"] if not r["success"])
+    if reasons:
+        text+="\n**실패와 호출 제한 종료**　"+" · ".join(f"\x60{k}\x60 {n}건" for k,n in reasons.most_common())+"\n"
+    text+="""
+## 실행 기록
+
+- [전체·과제·방식·조건별 집계](docs/summary.csv)와 [장면별 판정과 물리량](docs/episodes.csv)
+- [각 판단의 명령과 토큰 사용량](docs/steps.csv)과 [센서별 요청·전달 횟수](docs/skills.csv)
+- [고정한 시드와 실행 환경](protocol.json) 및 [시뮬레이션 코드](bench)
+- [직접 듣기 · 한 번](docs/manual.wav)과 [두 번](docs/auto.wav) · 두 음원은 개발 장면에서 시뮬레이터가 합성한 소리다.
+
+A는 모든 센서를 받고 C는 따로 요청한다. E는 동작 후 받을 센서를 선택한다. A′와 F는 한 번에 최대 세 자세를 계획한 다음 각각 전체 관측과 선택 관측을 받는다. 장면과 방식 사이에 대화 기록을 공유하지 않는다. 모델 입력에는 관측만 전달하고 내부 정답은 채점에만 쓴다.
+
+개발용 정상 동작 10건, 의도한 실패 12건과 센서 전달 검사 50건은 성적에서 제외했다. 물리 시뮬레이션의 결과이며 실제 로봇에서의 성능을 보장하지 않는다.
+"""
+    write(BASE/"README.md",text)
+    print(status,done,"episodes",all_["calls"],"calls",pair,"fully paired scenes")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("root",type=Path)
+    p.add_argument("--stage",choices=["running","paused"],default="running")
+    args=p.parse_args()
+    report(args.root,args.stage)
