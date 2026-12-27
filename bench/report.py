@@ -126,6 +126,15 @@ def report(root,stage):
 
 """
     if done<250:text+="완료한 에피소드만 집계했다. 아직 방식마다 과제 구성이 다를 수 있어 전체 순위를 매기지 않는다. 미완료와 실행 오류는 과제 실패에 넣지 않는다.\n\n"
+    if done==250:
+        full=[a for a in ARMS if summary["arms"][a]["successes"]==50]
+        efficient=min(full,key=lambda a:summary["arms"][a]["total_tokens"]) if full else None
+        fastest=min(ARMS,key=lambda a:summary["arms"][a]["calls"])
+        low=min(ARMS,key=lambda a:summary["arms"][a]["total_tokens"])
+        text+="### 성공률이 비슷해도 호출 수와 토큰 사용량은 달랐다\n\n"
+        if efficient:
+            text+=f"50회 모두 성공한 방식은 {', '.join(map(label,full))}다. 그중 총토큰을 가장 적게 쓴 방식은 **{label(efficient)}**다. "
+        text+=f"전체에서 호출 수가 가장 적은 방식은 **{label(fastest)}**({fmt(summary['arms'][fastest]['calls'])}회), 총토큰이 가장 적은 방식은 **{label(low)}**({fmt(summary['arms'][low]['total_tokens'])}토큰, 성공 {score(summary['arms'][low])})다. 토큰은 실제 과금액과 다르다. 방식별 실패가 한두 건 차이인 만큼 성공률 순위를 일반화하기 어렵다.\n\n"
     films=[e for e in d["episodes"] if e.get("film")]
     if films:
         pick=next((e for e in films if e["task"]=="plug" and e["success"]),films[0])
@@ -163,6 +172,15 @@ def report(root,stage):
 방식별 행과 과제별 행은 같은 결과를 두 관점에서 집계했다. 자세한 오류 정의와 즉시 실패 조건은 [채점 방법](METHODS.md)에서 확인할 수 있다.
 
 [호출 수를 바꿔 누적 성공률 보기](https://hedy23.github.io/so101-thermal-touch/#calls) · 관측된 경로에서 몇 번째 호출까지 성공했는지 비교한다. 모델에 주어진 호출 예산은 그대로였다.
+"""
+    if done==250:
+        text+="\n| 방식 | 10회 이내 | 20회 이내 | 30회 이내 | 최종 성공 |\n|---|---:|---:|---:|---:|\n"
+        for a in ARMS:
+            row=[e for e in d["episodes"] if e["arm"]==a]
+            limits=[sum(e["success"] and e["calls"]<=n for e in row) for n in (10,20,30)]
+            text+=f"| {label(a)} | "+" | ".join(str(n)+"/50" for n in limits)+f" | {score(summary['arms'][a])} |\n"
+        text+="\nC는 센서 하나를 볼 때마다 호출을 하나 쓰고, A′·F는 한 번에 최대 세 자세를 지시할 수 있다. 이 표는 판단 기회가 몇 번 필요했는지를 보여준다.\n"
+    text+="""
 
 ## 시간과 토큰은 얼마나 들었나?
 
