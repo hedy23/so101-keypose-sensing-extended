@@ -27,3 +27,10 @@ class Recovery(unittest.TestCase):
     def test_missing_denominators(self):
         self.assertIsNone(stats([])["clean_success_rate"])
         self.assertIsNone(stats([episode(True,[None])])["recovery_rate"])
+
+    def test_restored_counts_once(self):
+        paused=dict(episode(True,[None,None]),restored_calls=1,elapsed_s=999)
+        r=stats([paused,episode(False,[None])])
+        self.assertEqual((r["episodes"],r["resumed_episodes"],r["restored_calls"]),(2,1,1))
+        self.assertEqual((r["wall_s"],r["elapsed_s"],r["total_tokens"]),(3,1001,42))
+        self.assertEqual((r["median_uninterrupted_model_s"],r["median_uninterrupted_elapsed_s"]),(1,2))

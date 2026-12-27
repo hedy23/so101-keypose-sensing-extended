@@ -46,6 +46,12 @@ class Resume(unittest.TestCase):
         self.new().decide("same",[img])
         img.write_bytes(b"two")
         with self.assertRaises(ValueError):self.new().decide("same",[img])
+    def test_restored_order(self):
+        action={"skill":"execute_sequence","keyposes":[{"xyz_m":[1,2,3],"tilt_deg":0}]}
+        raw='{"skill":"execute_sequence","keyposes":[{"xyz_m":[1,2,3],"tilt_deg":0,"gap_mm":null}]}'
+        self.new(reply=dict(fake_reply(),action=action,response=raw)).decide("same",[])
+        after=self.new().decide("same",[])["action"]
+        self.assertEqual(repr(after),repr(action))
     def test_transport(self):
         first=self.new(reply={"failure":"decision_wall_timeout"}).decide("same",[])
         self.assertEqual(first["failure"],"transport_timeout")

@@ -46,6 +46,7 @@ def check(data,root):
     assert len(rows)==summary["calls"]
     assert sum(x["had_error"]=="True" for x in rows)==summary["error_calls"]
     assert sum(x["tilt_hint"]=="True" for x in rows)==summary["tilt_hint_calls"]
+    assert sum(x["restored"]=="True" for x in rows)==summary["restored_calls"]
     assert summary["successes"]==summary["clean_successes"]+summary["recovered_successes"]
     assert sum(int(x["total_tokens"]) for x in rows)==(summary["total_tokens"] or 0)
     for x in [*data["tasks"],*data["episodes"]]:
@@ -117,6 +118,8 @@ def report(root,stage):
     text+="""
 방식별 행과 과제별 행은 같은 결과를 두 관점에서 집계했다. 자세한 오류 정의와 즉시 실패 조건은 [채점 방법](METHODS.md)에서 확인할 수 있다.
 
+[호출 수를 바꿔 누적 성공률 보기](https://hedy23.github.io/so101-thermal-touch/#calls) · 관측된 경로에서 몇 번째 호출까지 성공했는지 비교한다. 모델에 주어진 호출 예산은 그대로였다.
+
 ## 시간과 토큰은 얼마나 들었나?
 
 평균 시간은 에피소드당 초 단위다. 경과 시간에는 모델 대기와 시뮬레이터 처리, 한도 확인이 포함된다. 실제 기기에서 다섯 과제를 동시에 돌려 각 실행 시간을 더하면 전체 작업 시간과 다르다.
@@ -127,6 +130,18 @@ def report(root,stage):
     for a in ARMS:
         x=summary["arms"][a]
         text+=f"| {label(a)} | {score(x)} | {pct(x['success_rate'])} | {x['calls']} | {sec(x['mean_elapsed_s'])} | {sec(x['mean_model_s'])} | {sec(x['mean_sim_s'])} | {fmt(x['total_tokens'])} | {pct(x['cache_fraction'])} |\n"
+    if all_["resumed_episodes"]:
+        text+=f"""
+### 중단 시간을 제외한 속도 비교
+
+위 평균에는 PC 대기 모드와 한도 조회 중단으로 인한 대기 시간이 포함돼 있다. 중단 후 이어서 실행한 {all_['resumed_episodes']}회에서 {all_['restored_calls']}개 응답을 복원했다. 각 응답의 토큰은 한 번만 집계했다. 아래는 복원한 에피소드를 제외한 중앙값이다. 모든 성공률과 토큰 합계에는 복원한 에피소드도 포함했다.
+
+| 방식 | 중단 없이 완료 | 복원 후 완료 | 경과 시간 중앙값(초) | 모델 대기 중앙값(초) |
+|---|---:|---:|---:|---:|
+"""
+        for a in ARMS:
+            x=summary["arms"][a]
+            text+=f"| {label(a)} | {x['episodes']-x['resumed_episodes']} | {x['resumed_episodes']} | {sec(x['median_uninterrupted_elapsed_s'])} | {sec(x['median_uninterrupted_model_s'])} |\n"
     text+="""
 ### 같은 장면에서 다섯 방식을 모두 실행한 결과
 

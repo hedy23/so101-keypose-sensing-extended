@@ -16,6 +16,7 @@ import json
 import math
 import os
 from collections import Counter
+from statistics import median
 from pathlib import Path
 import re
 from datetime import datetime
@@ -160,7 +161,14 @@ def stats(episodes):
     elapsed=sum(ep["elapsed_s"] for ep in episodes)
     sim=sum(ep["simulation_s"] for ep in episodes)
     active=[s for s in steps if s.get("block_turn",1)>1]
+    uninterrupted=[ep for ep in episodes if not ep.get("restored_calls",0)]
+    clean_wall=[sum(s["wall_s"] for s in ep["steps"] if s["step"])
+                for ep in uninterrupted] if wall is not None else []
     return dict(episodes=len(episodes), successes=successes,
+                restored_calls=sum(ep.get("restored_calls",0) for ep in episodes),
+                resumed_episodes=len(episodes)-len(uninterrupted),
+                median_uninterrupted_elapsed_s=median(ep["elapsed_s"] for ep in uninterrupted) if uninterrupted else None,
+                median_uninterrupted_model_s=round(median(clean_wall),4) if clean_wall else None,
                 error_calls=sum(s["had_error"] for s in steps),
                 tilt_hint_calls=sum(s.get("tilt_hint",False) for s in steps),
                 error_episodes=len(flagged), clean_successes=clean,
@@ -318,6 +326,7 @@ def live_step(n, packet, call, folder, assets, plug=False):
                 wire_images=call.get("wire_images",[]),
                 simulation_before_s=number(call.get("simulation_before_s")),
                 had_error=bool(packet.get("error") or call.get("failure")),
+                restored=bool(call.get("restored_from_checkpoint")),
                 tilt_hint="Same XYZ/roll is reachable at tilt_deg=" in str(packet.get("error","")),
                 temperature_C=number(heat.get("cup_surface_roi_median_C")), thermal_time_s=number(heat.get("t_s")),
                 **tokens(call.get("usage")))
@@ -407,6 +416,7 @@ def live_episodes(args, assets):
                 ep = dict(id=sc["uid"]+"-"+arm, scene=sc["uid"], task=k, level=LEVELS[k],
                           arm=arm, index=i, seed=int(sc["seed"]), hot=hot, outcome=r["outcome"],
                           manual_lock=manual,elapsed_s=round(end-start,4),
+                          restored_calls=sum(s["restored"] for s in steps),
                           success=r["outcome"] == "success", reason=reason(r["reason"]),
                           simulation_s=number(r["simulation_s"]), metrics=metrics(d["physical"]),
                           steps=steps, has_media=has_media)
@@ -460,7 +470,8 @@ def export_csv(data, out):
                 "mean_model_s","mean_call_s","avg_calls","calls_with_cache","reasoning_tokens",
                 "continued_cache_fraction","tokens_per_success","error_calls","tilt_hint_calls",
                 "error_episodes","clean_successes","recovered_successes","clean_success_rate",
-                "recovered_success_rate","recovery_rate"]
+                "recovered_success_rate","recovery_rate","restored_calls","resumed_episodes",
+                "median_uninterrupted_elapsed_s","median_uninterrupted_model_s"]
     group_keys = ["scope", "group", "arm"]
     csv_file(out / CSV["summary"], group_keys + measures,
              (dict(scope=scope, group=key, arm=arm, **s) for scope, key, arm, s in groups))
@@ -485,7 +496,7 @@ def export_csv(data, out):
                         row[key] = None
                 yield row
     columns = ["step", "time_s", "simulation_before_s", "action", "requested", "delivered",
-               "touch_N", "temperature_C", "thermal_time_s", "had_error", "tilt_hint", "frame_source",
+               "touch_N", "temperature_C", "thermal_time_s", "had_error", "tilt_hint", "restored", "frame_source",
                "frame", "thermal", "audio", "wall_s", *TOKENS, "reasoning_tokens", "block_turn","wire_sha256","wire_images"]
     csv_file(out / CSV["steps"], info + columns, step_rows())
 

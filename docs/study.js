@@ -349,6 +349,39 @@
     }
     return r;
   }
+  let callThreshold=20;
+  function withinCalls(scope,stats){
+    const counts=new Map();
+    for(const e of episodes)counts.set(e.scene,(counts.get(e.scene)||0)+1);
+    const chosen=episodes.filter(e=>{
+      if(scope==="all")return true;
+      if(scope==="paired")return counts.get(e.scene)===arms.length;
+      if(scope==="hot"||scope==="dry")return e.task==="window"&&e.hot===(scope==="hot");
+      if(scope==="manual"||scope==="auto")return e.task==="plug"&&e.manual_lock===(scope==="manual");
+      return e.task===scope;
+    });
+    const box=card("몇 번의 호출로 끝냈나?","기록된 경로에서 선택한 호출 수 이내에 성공한 횟수를 전체 완료 횟수와 비교합니다. 센서 요청과 거부된 명령도 한 번씩 셉니다. 별도로 호출 한도를 바꿔 실행한 결과는 아닙니다.");
+    box.id="calls";
+    const labelEl=el("label",null,"call-threshold"),range=el("input"),caption=el("strong"),chart=el("div");
+    range.type="range";range.min="1";range.max="72";range.value=String(callThreshold);
+    range.setAttribute("aria-label","누적 성공률을 확인할 모델 호출 수");
+    labelEl.append(caption,range);box.append(labelEl,chart);
+    function refresh(){
+      callThreshold=Number(range.value);
+      caption.textContent=callThreshold+"회 이내";
+      range.setAttribute("aria-valuetext",caption.textContent);
+      chart.replaceChildren();
+      for(const a of arms){
+        const n=stats(a).episodes,k=chosen.filter(e=>e.arm===a&&e.success&&e.calls<=callThreshold).length;
+        const value=n?k/n:0;
+        const row=chartRow(a,[["success",value]],n?k+" / "+n+" · "+pct(value):"—");
+        row.classList.add("call-count");chart.append(row);
+      }
+    }
+    range.oninput=refresh;refresh();
+    box.append(el("p","시험지는 최대 72회, 나머지 과제는 최대 48회입니다. A′와 F는 한 번에 최대 세 자세를 묶을 수 있습니다.","note"));
+    return box;
+  }
   function renderResults(){
     const results=$("results"),scope=$("scope").value;
     results.replaceChildren();
@@ -401,6 +434,7 @@
           num(v.tilt_hint_calls)+" / "+num(v.error_calls)];
       })));
     results.append(errors);
+    results.append(withinCalls(scope,stats));
     const totals=card("방식별 합계","캐시 비율은 입력 토큰 수를 기준으로 가중합니다. 사용량 기록이 빠진 그룹은 토큰 칸을 비워 둡니다.");
     totals.append(table(["방식","성공 / 완료","호출","입력","캐시 입력","출력","총토큰","캐시 비율","첫 호출 제외","누락 호출"],
       arms.map(a=>{
@@ -413,6 +447,12 @@
     times.append(table(["방식","평균 호출 수","평균 경과 시간","평균 모델 시간","평균 시뮬레이션 시간","호출당 모델 시간","캐시 적중 호출"],
       arms.map(a=>{const v=stats(a);return v.episodes?[label(a),num(v.avg_calls,1),...[v.mean_elapsed_s,v.mean_model_s,v.mean_sim_s,v.mean_call_s].map(x=>field(x,"초",2)),num(v.calls_with_cache)+" / "+num(v.calls)]:[label(a),...Array(6).fill("—")]})));
     results.append(times);
+    if(group.some(v=>v.resumed_episodes)){
+      const uninterrupted=card("중단 없이 완료한 실험의 중앙값","위 평균에는 PC 대기 모드 등으로 중단된 시간도 들어 있습니다. 아래 시간 비교에서만 저장한 응답을 복원한 에피소드를 제외했습니다. 성공률과 토큰 사용량에는 모두 포함됩니다.");
+      uninterrupted.append(table(["방식","중단 없이 완료","복원 후 완료","경과 시간 중앙값","모델 대기 중앙값"],
+        arms.map(a=>{const v=stats(a);return v.episodes?[label(a),num(v.episodes-v.resumed_episodes),num(v.resumed_episodes),field(v.median_uninterrupted_elapsed_s,"초",1),field(v.median_uninterrupted_model_s,"초",1)]:[label(a),...Array(4).fill("—")]})));
+      results.append(uninterrupted);
+    }
     const usage=card("센서별 요청과 전달","각 칸은 명시적 요청 수 / 전달 수입니다. 자동 관측도 전달에 포함합니다. 양쪽 촉각은 센서 하나로 셉니다.");
     usage.append(table(["센서",...arms.map(label)],Object.entries(sensors).map(([skill,name])=>[
       name,...group.map(v=>v.episodes?num(v.requested?.[skill])+" / "+num(v.delivered?.[skill]):"—")

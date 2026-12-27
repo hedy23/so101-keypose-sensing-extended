@@ -38,6 +38,17 @@ def check(value):
     return value
 
 def read():
+    """Wait out a transient account-service outage without submitting a turn."""
+    for delay in (0, 10, 30, 60, 120):
+        if delay:
+            time.sleep(delay)
+        try:
+            return _read_once()
+        except Hold as exc:
+            if str(exc) not in {"usage_read_error","usage_read_incomplete"} or delay==120:
+                raise
+
+def _read_once():
     env = {k:v for k,v in os.environ.items() if k not in ("OPENAI_API_KEY","CODEX_API_KEY")}
     with subprocess.Popen([cli_path(), "app-server", "--stdio", "--forced-login-method", "chatgpt"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

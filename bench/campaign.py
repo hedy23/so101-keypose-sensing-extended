@@ -46,6 +46,18 @@ def prevent_idle():
     finally:
         if ok:fn(0x80000000)
 
+def restored_reply(reply):
+    # Receipts are sorted JSON. Replay needs the original key order to reproduce
+    # the byte-for-byte history in the next request, including nested keyposes.
+    restored=dict(reply,restored_from_checkpoint=True)
+    if "response" in reply and "action" in reply:
+        action={k:v for k,v in json.loads(reply["response"]).items() if v is not None}
+        if isinstance(action.get("keyposes"),list):
+            action["keyposes"]=[{k:v for k,v in x.items() if v is not None} for x in action["keyposes"]]
+        if action!=reply["action"]:raise ValueError("Response and checkpoint action differ")
+        restored["action"]=action
+    return restored
+
 class Checkpoint:
     def __init__(self,root):
         self.root=root
@@ -67,7 +79,7 @@ class Checkpoint:
             if dst.is_file():
                 old=read(dst)
                 if old["key"]!=key:raise ValueError("Cannot restore a turn with different model inputs")
-                return dict(old["reply"],restored_from_checkpoint=True)
+                return restored_reply(old["reply"])
             # Only confirmed model responses are reusable, never other arms, scenes or replicas.
             if (self.root/"STOP.json").exists():
                 raise quota.Hold("stop_file")
